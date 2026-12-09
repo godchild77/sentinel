@@ -1,0 +1,13 @@
+# Central configuration. Override the data dir with SENTINEL_DATA_DIR.
+data:
+  raw_dir: data/raw/cic-ids2017
+  processed_dir: data/processed
+  benign_label: BENIGN
+split:
+  strategy: stratified_temporal   # or: stratified_random
+  train_frac: 0.70
+  val_frac: 0.15                  # test = remainder
+  seed: 42
+features:
+  log_transform: true
+  drop_constant: true
