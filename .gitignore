@@ -5,11 +5,12 @@ __pycache__/
 .ruff_cache/
 *.egg-info/
 .env
+.cph/
 # data and model artefacts are reproduced from code, never committed
 data/raw/*
 data/processed/*
 !data/raw/.gitkeep
 !data/processed/.gitkeep
-models/
+/models/
 mlruns/
 reports/*.parquet

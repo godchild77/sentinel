@@ -46,8 +46,11 @@ def make_raw_frame(n_benign=200, n_ddos=60, n_rare=5, seed=0, with_ids=True) -> 
         df.insert(1, " Source IP", [f"10.0.0.{i % 20}" for i in range(n)])
         df.insert(2, " Source Port", rng.integers(1024, 65535, n))
         df.insert(3, " Destination IP", "192.168.10.50")
-        ts = pd.Timestamp("2017-07-07 09:00") + pd.to_timedelta(rng.permutation(n) * 30, unit="s")
-        df.insert(4, " Timestamp", ts.strftime("%-m/%-d/%Y %H:%M"))
+        ts = pd.Timestamp("2017-07-07 09:00") + pd.to_timedelta(rng.permutation(n) * 90, unit="s")
+        # CIC style: 12-hour clock, NO am/pm (so 15:30 is written "3:30"). Platform-neutral.
+        df.insert(4, " Timestamp", [
+            f"{t.month}/{t.day}/{t.year} {(t.hour % 12) or 12}:{t.minute:02d}" for t in ts
+        ])
     return df
 
 
@@ -59,6 +62,7 @@ def raw_dir(tmp_path):
     a.loc[3, " Flow Bytes/s"] = np.inf          # division by zero duration in the original tool
     a.loc[4, " Flow Packets/s"] = np.nan
     a = pd.concat([a, a.iloc[[10]]], ignore_index=True)   # exact duplicate row
+    a = pd.concat([a, pd.DataFrame([{}, {}, {}])], ignore_index=True)  # comma-only rows
     a.to_csv(tmp_path / "Monday.csv", index=False, encoding="latin-1")
     b.to_csv(tmp_path / "Friday.csv", index=False, encoding="latin-1")
     return tmp_path

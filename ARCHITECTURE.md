@@ -18,3 +18,9 @@ RAG + LangGraph agent (tools read real events only) -> reports -> React dashboar
 | D-005 | Default split = stratified-temporal (per class: past -> train, future -> test) | Closer to deployment than random; keeps every class in every split | Random split also kept to quantify how much it flatters models. Known caveat: CIC timestamps lack AM/PM, so verify ordering in EDA before trusting it. |
 | D-006 | One sklearn Pipeline, saved with joblib, reused by the API | Avoids train/serve skew | Tied to sklearn versions; pin them in Docker |
 | D-007 | Pydantic config + `NormalizedEvent` | Fail fast on bad config; one event shape for DB/API/agent | Slightly more code than plain dicts |
+| D-008 | Loader drops rows with an empty label | EDA found 288,602 comma-only rows that became a fake "nan" attack class | Found by reading the EDA output, not by tests, so a regression test now covers it |
+| D-009 | Phase 2 protocol: fit on train, pick threshold on validation, touch test once | Choosing a threshold on test is leakage by another route | Validation score at its own best threshold is slightly optimistic; the test score is the honest one |
+| D-010 | Imbalance handled with class weights first | Simple, leaks nothing, no synthetic rows | Resampling/SMOTE kept as a later experiment |
+| D-011 | Always report a majority-class "dummy" model | Shows accuracy is a trap on this data | None |
+| D-012 | Hours 1-7 in CIC timestamps are shifted +12h (afternoon) | EDA showed hours 13-17 never occur while hours 1-5 hold ~1.5M flows: the source uses a 12-hour clock with no AM/PM. Without the fix, afternoon flows sort BEFORE morning flows and the temporal split is not truly past -> future | Heuristic: assumes captures ran ~09:00-17:00 (recalled from the dataset description, verify). Hour 8 is treated as morning. |
+

@@ -33,6 +33,22 @@ DOWNLOAD_HINT = (
 )
 
 
+# CIC timestamps are written on a 12-hour clock WITHOUT am/pm ("7/7/2017 3:30" can be 03:30 or
+# 15:30). The captures ran roughly 09:00-17:00 each day, so hours 1-7 are afternoon. Found in
+# EDA: hours 13-17 never appear while hours 1-5 hold ~1.5M flows. Heuristic, documented in
+# ARCHITECTURE.md D-012. Hour 12 is already correct (noon); hours 8-11 are morning.
+PM_BELOW_HOUR = 8
+
+
+def fix_ambiguous_hours(ts: pd.Series, pm_below_hour: int = PM_BELOW_HOUR) -> pd.Series:
+    is_pm = ts.dt.hour < pm_below_hour
+    n = int(is_pm.sum())
+    if n:
+        log.info("Timestamps: shifted %d flows (hour < %d) by +12h (no AM/PM in source)",
+                 n, pm_below_hour)
+    return ts.where(~is_pm, ts + pd.Timedelta(hours=12))
+
+
 def _read_one(path: Path, nrows: int | None) -> pd.DataFrame:
     # latin-1 never fails to decode; the odd dash byte is handled in clean_label().
     df = pd.read_csv(path, encoding="latin-1", low_memory=False, nrows=nrows)
@@ -64,11 +80,18 @@ def load_cic_ids2017(
 
     if LABEL_COL not in df.columns:
         raise ValueError(f"Expected a 'Label' column; got {list(df.columns)[:8]}...")
+    # TrafficLabelling CSVs contain ~290k rows that are only commas (no label, no features).
+    # Without this step str(NaN) -> "nan" would become a fake attack class (found via EDA).
+    missing_label = df[LABEL_COL].isna() | (df[LABEL_COL].astype(str).str.strip() == "")
+    if missing_label.any():
+        log.warning("Dropping %d rows with an empty label", int(missing_label.sum()))
+        df = df.loc[~missing_label].reset_index(drop=True)
     df[LABEL_COL] = df[LABEL_COL].map(clean_label)
     df[IS_ATTACK_COL] = df[LABEL_COL].str.upper() != "BENIGN"
 
     if TIME_COL in df.columns:
         df[TIME_COL] = pd.to_datetime(df[TIME_COL], format="mixed", dayfirst=False, errors="coerce")
+        df[TIME_COL] = fix_ambiguous_hours(df[TIME_COL])
 
     # Everything that is not identity/meta should be numeric. Coerce, don't trust.
     skip = set(IDENTITY_COLS) | set(META_COLS)

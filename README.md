@@ -9,8 +9,8 @@ It never blocks accounts or modifies systems; a human approves everything.
 
 | Phase | Scope | Hours (target) | State |
 |---|---|---|---|
-| 1 | Setup, data engineering, features, splits, event schema | 4-5 | **Code done and tested on synthetic data; waiting for real CIC-IDS2017 run** |
-| 2 | LogReg / RF / XGBoost / Isolation Forest, thresholds, SHAP | 8-10 | not started |
+| 1 | Setup, data engineering, features, splits, event schema | 4-5 | **Done; run on real CIC-IDS2017 (see EXPERIMENTS.md)** |
+| 2 | LogReg / RF / XGBoost / Isolation Forest, thresholds, SHAP | 8-10 | **2A in progress: metrics + baselines coded and tested on synthetic data; real run pending** |
 | 3 | PyTorch autoencoder | 4-5 | not started |
 | 4 | FastAPI, PostgreSQL, incident correlation | 5-6 | not started |
 | 5 | RAG (Qdrant/Chroma + sentence-transformers) | 4-5 | not started |
@@ -23,7 +23,7 @@ It never blocks accounts or modifies systems; a human approves everything.
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
-pytest                                   # 17 tests, synthetic data only
+pytest                                   # 29 tests, synthetic data only
 
 # Real data: download CIC-IDS2017 from https://www.unb.ca/cic/datasets/ids-2017.html
 # and put the CSVs in data/raw/cic-ids2017/  (prefer the TrafficLabelling variant: it has IPs + timestamps)
@@ -32,12 +32,19 @@ python -m sentinel.data.prepare          # clean -> split -> fit features on TRA
 ```
 Add `--max-rows-per-file 50000` to either command for a fast dev run.
 
+```bash
+# Phase 2A: baseline detectors (validation only; test is scored once with --evaluate-test)
+python -m sentinel.models.train --models dummy logreg random_forest xgboost
+python -m sentinel.models.train --models xgboost --drop-features destination_port   # ablation
+```
+
 ## Layout
 
 ```
 configs/default.yaml        all tunables (validated by sentinel.config)
 src/sentinel/data/          schema, loader, cleaning, splitting, profile, prepare job
 src/sentinel/features/      sklearn feature pipeline (fit on train, reused at serving time)
+src/sentinel/models/        evaluation metrics, model factory, baseline training script
 scripts/                    thin CLI entry points
 tests/                      pytest; fixtures are SYNTHETIC and never used for metrics
 data/ models/ mlruns/       git-ignored; reproduced from code

@@ -27,6 +27,37 @@ def test_loader_canonicalises_and_dedupes_header_columns(raw_dir):
     assert np.issubdtype(df["timestamp"].dtype, np.datetime64)
 
 
+def test_loader_drops_comma_only_rows_instead_of_inventing_a_nan_attack_class(raw_dir):
+    df = load_cic_ids2017(raw_dir)
+    assert "nan" not in set(df["label"].str.lower())
+    assert df["label"].notna().all()
+    assert len(df) == 2 * (200 + 60 + 5) + 1       # two files + the one exact duplicate row
+
+
+def test_loader_restores_afternoon_hours_lost_without_am_pm(raw_dir):
+    df = load_cic_ids2017(raw_dir)
+    hours = set(df["timestamp"].dt.hour)
+    # fixture flows run 09:00-15:xx; without the fix we would see hours 1-3 instead of 13-15
+    assert min(hours) >= 9 and max(hours) >= 13
+    assert not (hours & {1, 2, 3, 4, 5, 6, 7})
+
+
+def test_fix_ambiguous_hours_rules():
+    import pandas as pd
+
+    from sentinel.data.loader import fix_ambiguous_hours
+    ts = pd.Series(pd.to_datetime(["2017-07-07 03:30", "2017-07-07 09:10",
+                                   "2017-07-07 12:05", "2017-07-07 05:59"]))
+    assert fix_ambiguous_hours(ts).dt.hour.tolist() == [15, 9, 12, 17]
+
+
+def test_profile_reports_timestamp_hours(raw_dir):
+    from sentinel.data.profile import profile_flows
+    prof = profile_flows(load_cic_ids2017(raw_dir))
+    assert "timestamp_hour_counts" in prof and sum(prof["timestamp_hour_counts"].values()) > 0
+    assert "nan" not in {k.lower() for k in prof["class_counts"]}
+
+
 def test_loader_missing_dir_gives_actionable_error(tmp_path):
     with pytest.raises(FileNotFoundError, match="Download CIC-IDS2017"):
         load_cic_ids2017(tmp_path / "nope")

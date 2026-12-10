@@ -1,0 +1,113 @@
+{
+  "n_rows": 2830743,
+  "n_feature_columns": 78,
+  "class_counts": {
+    "BENIGN": 2273097,
+    "DoS Hulk": 231073,
+    "PortScan": 158930,
+    "DDoS": 128027,
+    "DoS GoldenEye": 10293,
+    "FTP - Patator": 7938,
+    "SSH - Patator": 5897,
+    "DoS slowloris": 5796,
+    "DoS Slowhttptest": 5499,
+    "Bot": 1966,
+    "Web Attack - Brute Force": 1507,
+    "Web Attack - XSS": 652,
+    "Infiltration": 36,
+    "Web Attack - Sql Injection": 21,
+    "Heartbleed": 11
+  },
+  "class_percent": {
+    "BENIGN": 80.3004,
+    "DoS Hulk": 8.163,
+    "PortScan": 5.6144,
+    "DDoS": 4.5227,
+    "DoS GoldenEye": 0.3636,
+    "FTP - Patator": 0.2804,
+    "SSH - Patator": 0.2083,
+    "DoS slowloris": 0.2048,
+    "DoS Slowhttptest": 0.1943,
+    "Bot": 0.0695,
+    "Web Attack - Brute Force": 0.0532,
+    "Web Attack - XSS": 0.023,
+    "Infiltration": 0.0013,
+    "Web Attack - Sql Injection": 0.0007,
+    "Heartbleed": 0.0004
+  },
+  "attack_rate": 0.19699633629757277,
+  "inf_cells": 4376,
+  "nan_cells": 1358,
+  "duplicate_rows_features_plus_label": 308151,
+  "constant_columns": [
+    "bwd_psh_flags",
+    "bwd_urg_flags",
+    "fwd_avg_bytes_bulk",
+    "fwd_avg_packets_bulk",
+    "fwd_avg_bulk_rate",
+    "bwd_avg_bytes_bulk",
+    "bwd_avg_packets_bulk",
+    "bwd_avg_bulk_rate"
+  ],
+  "columns_with_negative_values": {
+    "flow_duration": 115,
+    "flow_bytes_s": 85,
+    "flow_packets_s": 115,
+    "flow_iat_mean": 115,
+    "flow_iat_max": 115,
+    "flow_iat_min": 2891,
+    "fwd_iat_min": 17,
+    "fwd_header_length": 35,
+    "bwd_header_length": 22,
+    "init_win_bytes_forward": 1001189,
+    "init_win_bytes_backward": 1441552,
+    "min_seg_size_forward": 35
+  },
+  "timestamp_unparsed_rows": 0,
+  "timestamp_hour_counts": {
+    "8": 16607,
+    "9": 330717,
+    "10": 562859,
+    "11": 315230,
+    "12": 133614,
+    "13": 236444,
+    "14": 434370,
+    "15": 397052,
+    "16": 394278,
+    "17": 9572
+  },
+  "timestamp_range_by_file": {
+    "Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv": [
+      "2017-07-07 15:30:00",
+      "2017-07-07 17:02:00"
+    ],
+    "Friday-WorkingHours-Afternoon-PortScan.pcap_ISCX.csv": [
+      "2017-07-07 13:00:00",
+      "2017-07-07 15:29:00"
+    ],
+    "Friday-WorkingHours-Morning.pcap_ISCX.csv": [
+      "2017-07-07 08:59:00",
+      "2017-07-07 12:59:00"
+    ],
+    "Monday-WorkingHours.pcap_ISCX.csv": [
+      "2017-03-07 08:55:58",
+      "2017-03-07 17:01:34"
+    ],
+    "Thursday-WorkingHours-Afternoon-Infilteration.pcap_ISCX.csv": [
+      "2017-06-07 13:00:00",
+      "2017-06-07 17:04:00"
+    ],
+    "Thursday-WorkingHours-Morning-WebAttacks.pcap_ISCX.csv": [
+      "2017-06-07 08:59:00",
+      "2017-06-07 12:59:00"
+    ],
+    "Tuesday-WorkingHours.pcap_ISCX.csv": [
+      "2017-04-07 08:53:00",
+      "2017-04-07 17:00:00"
+    ],
+    "Wednesday-workingHours.pcap_ISCX.csv": [
+      "2017-05-07 08:42:00",
+      "2017-05-07 17:10:00"
+    ]
+  }
+}
