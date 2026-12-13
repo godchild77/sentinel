@@ -22,8 +22,8 @@ It never blocks accounts or modifies systems; a human approves everything.
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]"
-pytest                                   # 29 tests, synthetic data only
+pip install -e ".[dev,explain]"      # explain = SHAP (needs numba; skip if it fails to install)
+pytest                                   # 47 tests, synthetic data only
 
 # Real data: download CIC-IDS2017 from https://www.unb.ca/cic/datasets/ids-2017.html
 # and put the CSVs in data/raw/cic-ids2017/  (prefer the TrafficLabelling variant: it has IPs + timestamps)
@@ -36,6 +36,17 @@ Add `--max-rows-per-file 50000` to either command for a fast dev run.
 # Phase 2A: baseline detectors (validation only; test is scored once with --evaluate-test)
 python -m sentinel.models.train --models dummy logreg random_forest xgboost
 python -m sentinel.models.train --models xgboost --drop-features destination_port   # ablation
+
+# Phase 2B: anomaly detection, ablations, random-vs-temporal split
+python -m sentinel.models.train --models iforest_benign iforest_all --show-per-class
+python -m sentinel.models.train --models random_forest xgboost --drop-features average_packet_size bwd_packet_length_std
+python -m sentinel.data.prepare --split-strategy stratified_random --processed-dir data/processed/random
+python -m sentinel.models.train --processed-dir data/processed/random --models random_forest xgboost
+
+# Phase 2B-2: calibration, saved models, SHAP explanations
+python -m sentinel.models.train --models xgboost random_forest --calibration --save-model
+python -m sentinel.models.explain --model-path models/xgboost.joblib
+python -m sentinel.models.explain --model-path models/random_forest.joblib
 ```
 
 ## Layout

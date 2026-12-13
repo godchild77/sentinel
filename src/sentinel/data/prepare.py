@@ -1,6 +1,8 @@
 """End-to-end Phase 1 job:  raw CSVs -> clean -> split -> fit features on TRAIN -> save.
 
 Run:  python -m sentinel.data.prepare [--max-rows-per-file 50000]
+      python -m sentinel.data.prepare --split-strategy stratified_random \
+          --processed-dir data/processed/random
 Outputs (all git-ignored, reproducible from code + raw data):
   data/processed/{train,val,test}.parquet   model-ready features + label columns
   data/processed/feature_pipeline.joblib    fitted on train only
@@ -11,6 +13,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+from pathlib import Path
 
 import joblib
 import pandas as pd
@@ -58,9 +61,18 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--max-rows-per-file", type=int, default=None)
     ap.add_argument("--config", default=None)
+    ap.add_argument("--split-strategy", choices=["stratified_temporal", "stratified_random"],
+                    default=None, help="override the config (used to compare split strategies)")
+    ap.add_argument("--processed-dir", default=None,
+                    help="write outputs here, e.g. data/processed/random")
     args = ap.parse_args()
     setup_logging()
-    run(load_settings(args.config), args.max_rows_per_file)
+    settings = load_settings(args.config)
+    if args.split_strategy:
+        settings.split.strategy = args.split_strategy
+    if args.processed_dir:
+        settings.data.processed_dir = Path(args.processed_dir)
+    run(settings, args.max_rows_per_file)
 
 
 if __name__ == "__main__":

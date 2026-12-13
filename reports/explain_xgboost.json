@@ -1,0 +1,211 @@
+{
+  "model": "xgboost",
+  "n_rows": 3000,
+  "space": "log-odds",
+  "global_importance": {
+    "init_win_bytes_forward": 1.7711100578308105,
+    "init_win_bytes_backward": 1.6068300008773804,
+    "destination_port": 1.604009985923767,
+    "bwd_packet_length_std": 1.568809986114502,
+    "average_packet_size": 0.9745000004768372,
+    "fwd_packet_length_max": 0.7279899716377258,
+    "bwd_packet_length_mean": 0.4937799870967865,
+    "min_seg_size_forward": 0.4506100118160248,
+    "bwd_packets_s": 0.3954299986362457,
+    "flow_iat_min": 0.3888300061225891,
+    "bwd_header_length": 0.3852100074291229,
+    "fwd_iat_min": 0.31536999344825745,
+    "psh_flag_count": 0.3088200092315674,
+    "total_backward_packets": 0.2717899978160858,
+    "fwd_header_length": 0.26291000843048096,
+    "fwd_iat_mean": 0.2593899965286255,
+    "packet_length_std": 0.22463999688625336,
+    "active_min": 0.20858000218868256,
+    "ack_flag_count": 0.19769999384880066,
+    "idle_min": 0.1960500031709671,
+    "flow_bytes_s": 0.1922300010919571,
+    "fin_flag_count": 0.16740000247955322,
+    "urg_flag_count": 0.14661000669002533,
+    "packet_length_mean": 0.13003000617027283,
+    "packet_length_variance": 0.12577000260353088,
+    "total_length_of_bwd_packets": 0.1136000007390976,
+    "flow_duration": 0.11225000023841858,
+    "fwd_bwd_packet_ratio": 0.11112000048160553,
+    "flow_iat_mean": 0.10137999802827835,
+    "fwd_bwd_byte_ratio": 0.09957999736070633
+  },
+  "examples": {
+    "true_positive": {
+      "base": 0.0799,
+      "output": 13.804,
+      "space": "log-odds",
+      "top_reasons": [
+        {
+          "feature": "bwd_packet_length_std",
+          "value": 1.713,
+          "push": 6.6031,
+          "direction": "toward attack"
+        },
+        {
+          "feature": "init_win_bytes_backward",
+          "value": 0.82,
+          "push": 1.5844,
+          "direction": "toward attack"
+        },
+        {
+          "feature": "idle_min",
+          "value": 2.07,
+          "push": 1.3742,
+          "direction": "toward attack"
+        },
+        {
+          "feature": "destination_port",
+          "value": -0.57,
+          "push": 0.9383,
+          "direction": "toward attack"
+        },
+        {
+          "feature": "init_win_bytes_forward",
+          "value": 0.262,
+          "push": 0.798,
+          "direction": "toward attack"
+        },
+        {
+          "feature": "packet_length_variance",
+          "value": 1.5,
+          "push": 0.6884,
+          "direction": "toward attack"
+        },
+        {
+          "feature": "fwd_iat_min",
+          "value": -0.321,
+          "push": 0.5963,
+          "direction": "toward attack"
+        },
+        {
+          "feature": "packet_length_mean",
+          "value": 1.467,
+          "push": 0.4215,
+          "direction": "toward attack"
+        }
+      ],
+      "true_label": "DoS Hulk",
+      "score": 1.0
+    },
+    "false_positive": {
+      "base": 0.0799,
+      "output": 11.5187,
+      "space": "log-odds",
+      "top_reasons": [
+        {
+          "feature": "average_packet_size",
+          "value": -1.065,
+          "push": 3.0825,
+          "direction": "toward attack"
+        },
+        {
+          "feature": "bwd_packets_s",
+          "value": 1.931,
+          "push": 1.412,
+          "direction": "toward attack"
+        },
+        {
+          "feature": "psh_flag_count",
+          "value": 1.558,
+          "push": 1.2419,
+          "direction": "toward attack"
+        },
+        {
+          "feature": "init_win_bytes_forward",
+          "value": 0.555,
+          "push": 1.0443,
+          "direction": "toward attack"
+        },
+        {
+          "feature": "flow_bytes_s",
+          "value": 1.141,
+          "push": 0.8651,
+          "direction": "toward attack"
+        },
+        {
+          "feature": "init_win_bytes_backward",
+          "value": -0.679,
+          "push": -0.8109,
+          "direction": "toward benign"
+        },
+        {
+          "feature": "fwd_packet_length_max",
+          "value": -1.23,
+          "push": 0.8036,
+          "direction": "toward attack"
+        },
+        {
+          "feature": "destination_port",
+          "value": 0.201,
+          "push": -0.5443,
+          "direction": "toward benign"
+        }
+      ],
+      "true_label": "BENIGN",
+      "score": 1.0
+    },
+    "false_negative": {
+      "base": 0.0799,
+      "output": -3.0426,
+      "space": "log-odds",
+      "top_reasons": [
+        {
+          "feature": "fwd_iat_min",
+          "value": 2.742,
+          "push": -2.0096,
+          "direction": "toward benign"
+        },
+        {
+          "feature": "bwd_header_length",
+          "value": 0.187,
+          "push": -1.8369,
+          "direction": "toward benign"
+        },
+        {
+          "feature": "destination_port",
+          "value": 1.29,
+          "push": 1.2994,
+          "direction": "toward attack"
+        },
+        {
+          "feature": "total_backward_packets",
+          "value": 0.153,
+          "push": -1.1029,
+          "direction": "toward benign"
+        },
+        {
+          "feature": "average_packet_size",
+          "value": -1.262,
+          "push": 0.9843,
+          "direction": "toward attack"
+        },
+        {
+          "feature": "init_win_bytes_backward",
+          "value": -0.679,
+          "push": -0.7325,
+          "direction": "toward benign"
+        },
+        {
+          "feature": "bwd_packets_s",
+          "value": -0.627,
+          "push": -0.6287,
+          "direction": "toward benign"
+        },
+        {
+          "feature": "psh_flag_count",
+          "value": 1.558,
+          "push": 0.4639,
+          "direction": "toward attack"
+        }
+      ],
+      "true_label": "Bot",
+      "score": 0.0455
+    }
+  },
+  "max_additivity_gap": 1.239776611328125e-05
+}

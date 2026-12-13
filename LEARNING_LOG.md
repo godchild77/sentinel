@@ -41,3 +41,25 @@ Learned: threshold tuning on validation, why XGBoost at 0.5 over-alarms, why acc
 Revise: precision vs recall in plain words; ROC-AUC vs PR-AUC; why test is touched once.
 Next: ablations (destination_port, top-2 packet-size features), test run, Isolation Forest, SHAP.
 
+## Session 3 — Phase 2B start: anomaly detection
+**Built:** Isolation Forest detector (benign-only and all-data modes), per-class output,
+split-strategy override in `prepare`, 39 tests.
+**Concepts:** supervised vs unsupervised; path length and score s = 2^(-E[h]/c(n)); why floods are hard
+for anomaly detectors.
+**Understanding so far:** not yet assessed. **Next:** run EXP-003..005, then SHAP and the single test run.
+
+## Session 4 — Phase 2B continued: explainability and model artifacts
+**Built:** `ModelBundle` save/load, calibration table + Brier score, SHAP module (global importance and
+per-flow reasons for a true positive, a false positive and a false negative), 47 tests.
+**Concepts:** Shapley values (fair credit sharing, base + pushes = output), TreeSHAP, log-odds vs probability
+units, calibration, why training and inference code are separated.
+**Understanding so far:** not yet assessed. **Revise:** the 2-feature Shapley hand example; calibration vs ranking.
+
+## Session 5 — Phase 2B results (real data)
+**Ran:** Isolation Forest (2 modes), two ablations, random-vs-temporal split, calibration, SHAP on both tree models.
+**Learned:** unsupervised detection finds floods but misses scans and brute force; the random split flatters models
+(about 3.7x fewer errors); XGBoost scores are not probabilities (threshold 0.9858); SHAP and built-in importance can
+disagree; importance does not mean necessity (dropping top features changed little).
+**Revise:** why benign-only beats fit-on-everything for Isolation Forest; calibration table reading; SHAP additivity.
+**Next:** one more ablation (init_win_bytes + destination_port), then the single test run.
+

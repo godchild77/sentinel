@@ -1,0 +1,211 @@
+{
+  "model": "random_forest",
+  "n_rows": 3000,
+  "space": "probability",
+  "global_importance": {
+    "destination_port": 0.03639,
+    "average_packet_size": 0.03441,
+    "bwd_packet_length_std": 0.03417,
+    "total_length_of_bwd_packets": 0.0268,
+    "init_win_bytes_backward": 0.02601,
+    "subflow_bwd_bytes": 0.02591,
+    "packet_length_variance": 0.02492,
+    "bwd_bytes_per_packet": 0.02408,
+    "packet_length_std": 0.02188,
+    "packet_length_mean": 0.01947,
+    "avg_bwd_segment_size": 0.01933,
+    "bwd_packet_length_mean": 0.01753,
+    "max_packet_length": 0.01479,
+    "fwd_packet_length_max": 0.014,
+    "psh_flag_count": 0.01244,
+    "bwd_packet_length_max": 0.0117,
+    "fwd_bytes_per_packet": 0.01018,
+    "init_win_bytes_forward": 0.0101,
+    "min_packet_length": 0.00951,
+    "bwd_header_length": 0.00917,
+    "subflow_fwd_bytes": 0.00838,
+    "ack_flag_count": 0.00755,
+    "fwd_packet_length_mean": 0.00754,
+    "total_backward_packets": 0.00753,
+    "fwd_bwd_byte_ratio": 0.00752,
+    "total_length_of_fwd_packets": 0.00576,
+    "bwd_packet_length_min": 0.00574,
+    "fwd_iat_mean": 0.00549,
+    "avg_fwd_segment_size": 0.00539,
+    "fwd_iat_max": 0.00531
+  },
+  "examples": {
+    "true_positive": {
+      "base": 0.5,
+      "output": 1.0,
+      "space": "probability",
+      "top_reasons": [
+        {
+          "feature": "bwd_packet_length_std",
+          "value": 2.095,
+          "push": 0.0713,
+          "direction": "toward attack"
+        },
+        {
+          "feature": "packet_length_variance",
+          "value": 1.8,
+          "push": 0.0598,
+          "direction": "toward attack"
+        },
+        {
+          "feature": "bwd_bytes_per_packet",
+          "value": 1.612,
+          "push": 0.0563,
+          "direction": "toward attack"
+        },
+        {
+          "feature": "packet_length_std",
+          "value": 1.8,
+          "push": 0.0493,
+          "direction": "toward attack"
+        },
+        {
+          "feature": "avg_bwd_segment_size",
+          "value": 1.612,
+          "push": 0.0322,
+          "direction": "toward attack"
+        },
+        {
+          "feature": "packet_length_mean",
+          "value": 1.455,
+          "push": 0.0319,
+          "direction": "toward attack"
+        },
+        {
+          "feature": "bwd_packet_length_max",
+          "value": 1.741,
+          "push": 0.0263,
+          "direction": "toward attack"
+        },
+        {
+          "feature": "average_packet_size",
+          "value": 1.409,
+          "push": 0.0224,
+          "direction": "toward attack"
+        }
+      ],
+      "true_label": "DDoS",
+      "score": 1.0
+    },
+    "false_positive": {
+      "base": 0.5,
+      "output": 1.0,
+      "space": "probability",
+      "top_reasons": [
+        {
+          "feature": "average_packet_size",
+          "value": -1.065,
+          "push": 0.083,
+          "direction": "toward attack"
+        },
+        {
+          "feature": "packet_length_mean",
+          "value": -1.14,
+          "push": 0.05,
+          "direction": "toward attack"
+        },
+        {
+          "feature": "destination_port",
+          "value": 0.889,
+          "push": -0.0419,
+          "direction": "toward benign"
+        },
+        {
+          "feature": "fwd_packet_length_max",
+          "value": -1.23,
+          "push": 0.0398,
+          "direction": "toward attack"
+        },
+        {
+          "feature": "max_packet_length",
+          "value": -1.008,
+          "push": 0.0354,
+          "direction": "toward attack"
+        },
+        {
+          "feature": "bwd_packet_length_mean",
+          "value": -0.751,
+          "push": 0.0344,
+          "direction": "toward attack"
+        },
+        {
+          "feature": "fwd_bytes_per_packet",
+          "value": -1.253,
+          "push": 0.0343,
+          "direction": "toward attack"
+        },
+        {
+          "feature": "psh_flag_count",
+          "value": 1.558,
+          "push": 0.0324,
+          "direction": "toward attack"
+        }
+      ],
+      "true_label": "BENIGN",
+      "score": 1.0
+    },
+    "false_negative": {
+      "base": 0.5,
+      "output": 0.05,
+      "space": "probability",
+      "top_reasons": [
+        {
+          "feature": "destination_port",
+          "value": 1.29,
+          "push": -0.0522,
+          "direction": "toward benign"
+        },
+        {
+          "feature": "total_length_of_bwd_packets",
+          "value": -0.534,
+          "push": -0.036,
+          "direction": "toward benign"
+        },
+        {
+          "feature": "fwd_iat_min",
+          "value": 2.742,
+          "push": -0.0342,
+          "direction": "toward benign"
+        },
+        {
+          "feature": "subflow_bwd_bytes",
+          "value": -0.534,
+          "push": -0.0299,
+          "direction": "toward benign"
+        },
+        {
+          "feature": "bwd_packet_length_std",
+          "value": -0.674,
+          "push": -0.0283,
+          "direction": "toward benign"
+        },
+        {
+          "feature": "bwd_packets_s",
+          "value": -0.627,
+          "push": -0.027,
+          "direction": "toward benign"
+        },
+        {
+          "feature": "init_win_bytes_backward",
+          "value": -0.679,
+          "push": -0.0258,
+          "direction": "toward benign"
+        },
+        {
+          "feature": "bwd_header_length",
+          "value": 0.187,
+          "push": -0.0227,
+          "direction": "toward benign"
+        }
+      ],
+      "true_label": "Bot",
+      "score": 0.05
+    }
+  },
+  "max_additivity_gap": 3.0511704274260865e-13
+}

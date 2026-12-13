@@ -54,3 +54,22 @@ fixed the operating point without retraining.
 A: Not as a production claim. It is lab data, labels may be noisy, and the model leans on a few packet-size
 features. I would ablate those features, check the test split once, and test on a second dataset (UNSW-NB15).
 
+## Phase 2B: anomaly detection, explainability, calibration
+
+**Q: How does Isolation Forest score a point?** Random trees isolate points with random cuts. Short average path = suspicious. s = 2^(-E[h]/c(n)); near 1 anomaly, about 0.5 typical.
+**Q: Why can it miss DDoS?** Floods are many and similar, so they are not "few and different".
+**Q: What is a Shapley value?** A feature's average marginal contribution over all orders of adding features. Example: v(empty)=0.1, v(A)=0.5, v(B)=0.3, v(AB)=0.8 gives phi_A=0.45, phi_B=0.25, and 0.1+0.45+0.25=0.8.
+**Q: What does SHAP give that feature importance does not?** Per-prediction reasons with direction, and a consistent additive decomposition; global importance is just their average magnitude.
+**Q: Are SHAP values causal?** No. They describe the model, not the world; correlated features share credit.
+**Q: What is calibration?** Whether a score of 0.8 means about 80% of such flows are attacks. Class weighting breaks it; ranking metrics (AUC) do not notice.
+**Q: Why save the threshold and feature order with the model?** The API must score new events exactly as validated; column order or a different threshold would silently change behaviour.
+
+## Phase 2B results: questions you can now answer with your own numbers
+**Q: How did Isolation Forest do?** Best F1 0.66 (benign-only) vs 0.99 for trees. It flagged floods (DoS Hulk 99%) but missed PortScan (2%) and SSH-Patator (0%), because those look like ordinary small flows.
+**Q: Why was fit-on-everything worse?** Attacks (17% of the data) contaminate "normal", so it flagged 35% of benign flows.
+**Q: How much does a random split flatter the model?** For random forest, errors (1 - F1) were about 3.7x larger on the time-based split (0.0129 vs 0.0035).
+**Q: You dropped the top features and the score barely moved. Does that mean they were unimportant?** No. Many packet-length features are correlated and the model switched to them. Importance in one fitted model is not necessity.
+**Q: Is a score of 0.8 an 80% chance of attack?** Not for XGBoost here: scores between 0.1 and 0.9 were attacks under 2% of the time. Only the top bin (0.9-1.0) was mostly attacks. Hence a tuned threshold of 0.9858, and calibration if probabilities are needed.
+**Q: Why might SHAP and built-in importance disagree?** Built-in (gain) importance measures split quality in training; mean |SHAP| measures average effect on predictions. Both depend on correlated features sharing credit.
+**Q: What would you do before trusting this model?** Ablate suspected shortcuts (init_win_bytes, destination_port), evaluate once on the test split, and test on a second dataset.
+

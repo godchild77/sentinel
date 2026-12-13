@@ -84,3 +84,20 @@ def test_drop_features_and_subsample(processed):
     assert "destination_port" not in X.columns
     X2, y2, l2 = stratified_subsample(X, y, lab, 100, seed=0)
     assert len(X2) == 100 == len(y2) == len(l2)
+
+
+@pytest.mark.parametrize("name", ["iforest_benign", "iforest_all"])
+def test_isolation_forest_runs_through_trainer(processed, name):
+    Xtr, ytr, _ = load_split(processed / "train.parquet")
+    Xva, yva, lva = load_split(processed / "val.parquet")
+    r = run_model(name, Xtr, ytr, Xva, yva, lva)
+    assert 0 <= r["val_at_0.5"]["roc_auc"] <= 1
+
+
+def test_prepare_can_use_random_split_into_another_folder(raw_dir, tmp_path):
+    st = Settings()
+    st.data.raw_dir, st.data.processed_dir = raw_dir, tmp_path / "random"
+    st.split.strategy = "stratified_random"
+    summary = prepare_run(st)
+    assert summary["split_strategy"] == "stratified_random"
+    assert (tmp_path / "random" / "train.parquet").exists()

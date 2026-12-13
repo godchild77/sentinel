@@ -27,9 +27,11 @@ from sklearn.model_selection import train_test_split
 from sentinel.config import load_settings
 from sentinel.data.schema import IS_ATTACK_COL, LABEL_COL
 from sentinel.logging_setup import setup_logging
+from sentinel.models.artifacts import ModelBundle, save_bundle
 from sentinel.models.baselines import MODEL_NAMES, make_model
 from sentinel.models.evaluation import (
     best_threshold_for_f1,
+    calibration_table,
     compute_binary_metrics,
     per_class_detection_rate,
     threshold_for_min_precision,
@@ -64,7 +66,8 @@ def top_features(model, columns, k: int = 10) -> dict[str, float] | None:
     return {columns[i]: round(float(imp[i]), 4) for i in order}
 
 
-def run_model(name, Xtr, ytr, Xva, yva, lva, Xte=None, yte=None, lte=None, seed=42) -> dict:
+def fit_and_score(name, Xtr, ytr, Xva, yva, lva, Xte=None, yte=None, lte=None, seed=42):
+    """Returns (result_dict, fitted_model, best_f1_threshold)."""
     model = make_model(name, ytr, seed)
     t0 = time.time()
     model.fit(Xtr, ytr)
@@ -84,6 +87,7 @@ def run_model(name, Xtr, ytr, Xva, yva, lva, Xte=None, yte=None, lte=None, seed=
         ),
         "val_per_class": per_class_detection_rate(lva, s_val >= thr_f1).round(4).to_dict("index"),
         "top_features": top_features(model, list(Xtr.columns)),
+        "val_calibration": calibration_table(yva, s_val).round(4).to_dict("records"),
     }
     if Xte is not None:  # test touched once, threshold frozen from validation
         s_test = model.predict_proba(Xte)[:, 1]
@@ -91,12 +95,18 @@ def run_model(name, Xtr, ytr, Xva, yva, lva, Xte=None, yte=None, lte=None, seed=
         result["test_per_class"] = (
             per_class_detection_rate(lte, s_test >= thr_f1).round(4).to_dict("index")
         )
-    return result
+    return result, model, thr_f1
+
+
+def run_model(*args, **kwargs) -> dict:
+    """Result dict only (kept for tests and notebooks)."""
+    return fit_and_score(*args, **kwargs)[0]
 
 
 def print_table(results: list[dict], key: str) -> None:
-    cols = ["precision", "recall", "f1", "pr_auc", "roc_auc", "accuracy", "false_positive_rate"]
-    heads = ["precision", "recall", "f1", "pr_auc", "roc_auc", "accuracy", "fpr"]
+    cols = ["precision", "recall", "f1", "pr_auc", "roc_auc", "accuracy",
+            "false_positive_rate", "brier"]
+    heads = ["precision", "recall", "f1", "pr_auc", "roc_auc", "accuracy", "fpr", "brier"]
     if not any(r.get(key) for r in results):
         return
     print(f"\n{key}")
@@ -112,7 +122,15 @@ def main() -> None:
     ap.add_argument("--models", nargs="+", default=["dummy", "logreg"], choices=MODEL_NAMES)
     ap.add_argument("--max-train-rows", type=int, default=300_000,
                     help="stratified subsample of train for speed; 0 = use all")
-    ap.add_argument("--drop-features", nargs="*", default=[], help="ablation, e.g. destination_port")
+    ap.add_argument("--drop-features", nargs="*", default=[],
+                    help="ablation, e.g. destination_port")
+    ap.add_argument("--show-per-class", action="store_true",
+                    help="print the share of each true class flagged at the best-F1 threshold")
+    ap.add_argument("--calibration", action="store_true",
+                    help="print predicted-vs-observed attack rate per score bin (validation)")
+    ap.add_argument("--save-model", action="store_true",
+                    help="save each trained model + threshold + feature names under --model-dir")
+    ap.add_argument("--model-dir", default="models")
     ap.add_argument("--evaluate-test", action="store_true", help="also score the TEST split (once)")
     ap.add_argument("--processed-dir", default=None)
     ap.add_argument("--seed", type=int, default=42)
@@ -132,12 +150,27 @@ def main() -> None:
     results = []
     for name in args.models:
         log.info("Training %s ...", name)
-        results.append(run_model(name, Xtr, ytr, Xva, yva, lva, *test, seed=args.seed))
+        result, model, thr = fit_and_score(name, Xtr, ytr, Xva, yva, lva, *test, seed=args.seed)
+        results.append(result)
+        if args.save_model:
+            meta = {"n_train": len(Xtr), "dropped_features": list(drop),
+                    "val_at_best_f1": result["val_at_best_f1"], "processed_dir": str(pdir)}
+            save_bundle(ModelBundle(name, model, list(Xtr.columns), thr, meta),
+                        Path(args.model_dir) / f"{name}.joblib")
 
     print_table(results, "val_at_0.5")
     print_table(results, "val_at_best_f1")
     print_table(results, "val_at_precision_0.90")
     print_table(results, "test_at_val_best_f1_threshold")
+    if args.calibration:
+        for r in results:
+            print(f"\nCalibration, validation ({r['model']}): predicted vs observed attack rate")
+            print(pd.DataFrame(r["val_calibration"]).to_string(index=False))
+    if args.show_per_class:
+        for r in results:
+            print(f"\nPer-class flagged rate, validation ({r['model']}): "
+                  "BENIGN = false-alarm rate, attacks = recall")
+            print(pd.DataFrame(r["val_per_class"]).T.to_string())
     for r in results:
         if r["top_features"]:
             print(f"\nTop features ({r['model']}): {r['top_features']}")

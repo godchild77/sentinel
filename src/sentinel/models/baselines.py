@@ -4,6 +4,8 @@
 * logreg        Linear model: score = sigmoid(w.x + b). Fast, interpretable baseline.
 * random_forest Many decision trees on random subsets, votes averaged. Handles non-linear
                 interactions and needs no scaling.
+* iforest_*     Isolation Forest (unsupervised anomaly detector, see models/anomaly.py):
+                iforest_benign learns from benign rows only; iforest_all ignores labels completely.
 * xgboost       Trees built one after another, each fixing the previous trees' mistakes
                 (gradient boosting). Usually the strongest tabular model.
 
@@ -18,7 +20,7 @@ from sklearn.dummy import DummyClassifier
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 
-MODEL_NAMES = ("dummy", "logreg", "random_forest", "xgboost")
+MODEL_NAMES = ("dummy", "logreg", "random_forest", "xgboost", "iforest_benign", "iforest_all")
 
 
 def make_model(name: str, y_train: np.ndarray, seed: int = 42):
@@ -41,4 +43,8 @@ def make_model(name: str, y_train: np.ndarray, seed: int = 42):
             tree_method="hist", scale_pos_weight=neg / pos, n_jobs=-1,
             random_state=seed, eval_metric="aucpr",
         )
+    if name in ("iforest_benign", "iforest_all"):
+        from sentinel.models.anomaly import IsolationForestDetector
+
+        return IsolationForestDetector(benign_only=(name == "iforest_benign"), seed=seed)
     raise ValueError(f"Unknown model {name!r}; choose from {MODEL_NAMES}")

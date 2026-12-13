@@ -91,3 +91,124 @@ destination_port 0.048. xgboost: average_packet_size 0.393, bwd_packet_length_st
 5. Scores near 0.99 are common on CIC-IDS2017 and do not transfer to real networks (lab data, few hosts).
 
 Next: test split once (`--evaluate-test`), ablations, random-vs-temporal split comparison.
+
+## EXP-003: Isolation Forest, unsupervised (real data, validation)
+
+Same setup as EXP-002 (300,000-row train sample; 378,154 validation rows). `iforest_benign` fits on benign
+rows only; `iforest_all` fits on everything and ignores labels. 200 trees, 256 samples per tree.
+
+| Model / threshold | Precision | Recall | F1 | PR-AUC | ROC-AUC | FPR |
+|---|---:|---:|---:|---:|---:|---:|
+| iforest_benign at 0.5 | 0.3802 | 0.9933 | 0.5500 | 0.5549 | 0.9103 | 0.3290 |
+| iforest_benign, best F1 | 0.6096 | 0.7246 | 0.6622 | 0.5549 | 0.9103 | 0.0943 |
+| iforest_all at 0.5 | 0.3030 | 0.4432 | 0.3599 | 0.2755 | 0.7466 | 0.2072 |
+| iforest_all, best F1 | 0.3042 | 0.7569 | 0.4340 | 0.2755 | 0.7466 | 0.3517 |
+
+Share of each true class flagged at the best-F1 threshold (BENIGN = false-alarm rate, attacks = recall):
+
+| Class (val rows) | iforest_benign | iforest_all |
+|---|---:|---:|
+| BENIGN (314,293) | 0.0943 | 0.3517 |
+| DoS Hulk (25,927) | 0.9921 | 0.4765 |
+| DDoS (19,202) | 0.8959 | 0.9364 |
+| PortScan (13,604) | 0.0246 | 0.9958 |
+| DoS GoldenEye (1,543) | 0.4556 | 0.6669 |
+| FTP - Patator (890) | 0.5865 | 1.0000 |
+| DoS slowloris (808) | 0.9839 | 1.0000 |
+| DoS Slowhttptest (784) | 0.9911 | 0.9987 |
+| SSH - Patator (483) | 0.0000 | 0.9296 |
+| Bot (292) | 0.6781 | 0.6918 |
+| Web Attack - Brute Force (220) | 0.0500 | 0.8864 |
+| Web Attack - XSS (98) | 0.0306 | 0.9694 |
+| Infiltration (5) / SQL injection (3) / Heartbleed (2) | 1.0 / 0.0 / 1.0 | 1.0 / 0.0 / 1.0 |
+
+Observations: (1) Unsupervised is far weaker than supervised (best F1 0.66 vs 0.99). (2) Benign-only learned a
+useful notion of "normal": it flags floods (DoS Hulk, slowloris, Slowhttptest, DDoS) but almost completely misses
+PortScan, SSH-Patator and web attacks, which look like ordinary small flows. (3) Fitting on everything (labels
+ignored) makes it flag a third of benign traffic, so contaminating the training data with attacks hurts badly.
+(4) The last three rows have 2-5 examples: anecdotes only.
+
+## EXP-004: ablations, temporal split (real data, validation, best-F1 threshold)
+
+Command order read from the user's terminal: first `--drop-features destination_port`, then
+`--drop-features average_packet_size bwd_packet_length_std`.
+
+| Run | Model | Precision | Recall | F1 | PR-AUC |
+|---|---|---:|---:|---:|---:|
+| EXP-002 baseline | random_forest | 0.9831 | 0.9910 | 0.9871 | 0.9902 |
+| EXP-002 baseline | xgboost | 0.9836 | 0.9879 | 0.9857 | 0.9918 |
+| drop destination_port | random_forest | 0.9827 | 0.9898 | 0.9862 | 0.9750 |
+| drop destination_port | xgboost | 0.9809 | 0.9916 | 0.9862 | 0.9909 |
+| drop 2 packet-size features | random_forest | 0.9834 | 0.9907 | 0.9870 | 0.9753 |
+| drop 2 packet-size features | xgboost | 0.9827 | 0.9711 | 0.9769 | 0.9880 |
+
+At threshold 0.5, XGBoost still over-alarms (precision 0.7757 and 0.6571). Observations: removing the features
+barely moves tuned F1 (largest drop: XGBoost 0.9857 to 0.9769), because many packet-length features carry the
+same information and the models switch to them. Random forest's PR-AUC fell from 0.990 to about 0.975 in both
+ablations while its tuned F1 stayed put, so ranking at the very top got slightly worse: not "no effect".
+Importance in one run does not mean necessity.
+
+## EXP-005: random vs temporal split (real data, validation)
+
+Random split prepared with `--split-strategy stratified_random --processed-dir data/processed/random`
+(same cleaning: 288,602 empty-label rows dropped, 1,471,716 flows shifted +12h, 306,848 duplicates removed,
+2,521,028 rows kept; split 1,764,720 / 378,154 / 378,154).
+
+| Split | Model | F1 (best F1 thr.) | PR-AUC | F1 at 0.5 | Precision at 0.5 |
+|---|---|---:|---:|---:|---:|
+| temporal | random_forest | 0.9871 | 0.9902 | 0.9870 | 0.9831 |
+| random | random_forest | 0.9965 | 0.9997 | 0.9964 | 0.9960 |
+| temporal | xgboost | 0.9857 | 0.9918 | 0.8485 | 0.7395 |
+| random | xgboost | 0.9973 | 0.9998 | 0.9969 | 0.9945 |
+
+Observations: the random split looks clearly easier: 1 - F1 is about 3.7x larger on the temporal split for random
+forest (0.0129 vs 0.0035). XGBoost's 0.5 threshold is fine on the random split but over-alarms on the temporal
+one, which suggests a shift between earlier and later flows that the model's confidence does not handle
+(hypothesis, not tested). The temporal numbers are the more honest estimate.
+
+## EXP-006: calibration and Brier score (temporal split, validation)
+
+Brier: xgboost 0.0426, random_forest 0.0168 (lower is better). Saved thresholds: xgboost 0.9858, random_forest 0.4952.
+
+XGBoost (mean predicted score vs observed attack rate): 0.0-0.1: 0.0005 vs 0.0008 (n 276,429) | 0.1-0.2: 0.149 vs
+0.001 | 0.2-0.3: 0.261 vs 0.018 | 0.3-0.4: 0.358 vs 0.001 | 0.4-0.5: 0.449 vs 0.009 | 0.5-0.6: 0.549 vs 0.012 |
+0.6-0.7: 0.643 vs 0.014 | 0.7-0.8: 0.758 vs 0.008 | 0.8-0.9: 0.840 vs 0.009 | 0.9-1.0: 0.995 vs 0.911 (n 69,547).
+Random forest: 0.0-0.1: 0.0018 vs 0.0011 (n 274,468) | 0.3-0.4: 0.372 vs 0.003 (n 29,445) | 0.4-0.5: 0.432 vs 0.055 |
+0.5-0.6: 0.539 vs 0.540 (n 63) | 0.6-0.7: 0.663 vs 0.879 | 0.7-0.8: 0.759 vs 0.839 | 0.8-0.9: 0.856 vs 0.918 |
+0.9-1.0: 0.999 vs 0.985 (n 63,575).
+
+Observations: XGBoost scores are not probabilities: between 0.1 and 0.9 under 2% of flows are real attacks, and
+even in the top bin 8.9% (about 6,200 of 69,547) are benign. Only the very top scores mean attack, hence the
+threshold 0.9858. Random forest is closer to calibrated at the top and has a clean gap around 0.5.
+Class weighting inflates scores; ranking quality (PR-AUC) is unaffected.
+
+## EXP-007: SHAP explanations (temporal split, validation sample of 3,000 rows)
+
+Global importance, mean |SHAP|. XGBoost (log-odds): init_win_bytes_forward 1.771, init_win_bytes_backward 1.607,
+destination_port 1.604, bwd_packet_length_std 1.569, average_packet_size 0.975, fwd_packet_length_max 0.728.
+Random forest (probability): destination_port 0.0364, average_packet_size 0.0344, bwd_packet_length_std 0.0342,
+total_length_of_bwd_packets 0.0268, init_win_bytes_backward 0.0260.
+
+Examples (XGBoost, threshold 0.986): correct hit, DoS Hulk, score 1.000, driven by bwd_packet_length_std (+6.60).
+Worst false alarm, a BENIGN flow scored 1.000: unusually small average_packet_size (z = -1.07, +3.08), high bwd_packets_s
+(+1.41), psh_flag_count (+1.24). Worst miss, a Bot flow scored 0.046: fwd_iat_min (-2.01) and bwd_header_length (-1.84)
+pushed it toward benign. Random forest picked the same false-alarm and missed-bot flows (same feature values), so
+these look like genuinely hard or doubtful cases.
+
+Observations: (1) SHAP ranks init_win_bytes_forward/backward and destination_port at the top for XGBoost, while XGBoost's
+built-in importance ranked average_packet_size and bwd_packet_length_std first: different importance measures disagree,
+so report which one you mean. (2) destination_port is heavily used yet dropping it did not hurt (EXP-004): used is not
+needed. (3) Hypothesis to test: initial TCP window sizes may reflect the lab machines' operating systems rather than
+attack behaviour (a shortcut). Next ablation: drop init_win_bytes_forward, init_win_bytes_backward and destination_port together.
+
+## Tentative conclusions after Phase 2 (so far)
+1. Tree models detect these attacks very well on this benchmark (tuned F1 about 0.986, time-based split).
+2. The random split overstates performance; use the time-based numbers.
+3. Unsupervised Isolation Forest is much weaker and finds different attacks: a possible complementary alert for
+   unknown floods, not a replacement.
+4. Scores must be thresholded on validation; they are not probabilities.
+5. None of this shows real-network performance (lab data, 2017, possible shortcuts).
+
+## Planned next runs
+- EXP-008: ablate init_win_bytes_forward, init_win_bytes_backward and destination_port together.
+- EXP-009: test split, ONCE, for the chosen model (`--evaluate-test`), threshold frozen from validation.

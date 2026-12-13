@@ -53,8 +53,40 @@ def compute_binary_metrics(y_true, y_score, threshold: float = 0.5) -> dict:
         "accuracy": (tp + tn) / len(y_true),
         "roc_auc": float(roc_auc_score(y_true, y_score)),
         "pr_auc": float(average_precision_score(y_true, y_score)),
+        "brier": brier_score(y_true, y_score),
         "tp": tp, "fp": fp, "fn": fn, "tn": tn,
     }
+
+
+def calibration_table(y_true, y_score, bins: int = 10) -> pd.DataFrame:
+    """Do scores behave like probabilities?
+
+    Group flows by predicted score; in each group compare the AVERAGE predicted score with the
+    ACTUAL attack rate. A calibrated model that says 0.8 is right about 80% of the time.
+    Class weighting (class_weight / scale_pos_weight) inflates scores, so weighted models are
+    usually over-confident here even when their ranking (PR-AUC) is excellent.
+    """
+    y = np.asarray(y_true).astype(int)
+    s = np.clip(np.asarray(y_score, dtype="float64"), 0.0, 1.0)
+    idx = np.minimum((s * bins).astype(int), bins - 1)
+    rows = []
+    for b in range(bins):
+        m = idx == b
+        if m.any():
+            rows.append({
+                "bin": f"{b / bins:.1f}-{(b + 1) / bins:.1f}",
+                "n": int(m.sum()),
+                "mean_predicted": float(s[m].mean()),
+                "observed_attack_rate": float(y[m].mean()),
+            })
+    return pd.DataFrame(rows)
+
+
+def brier_score(y_true, y_score) -> float:
+    """Mean squared error between score and 0/1 outcome. 0 is perfect; lower is better."""
+    y = np.asarray(y_true).astype(float)
+    s = np.clip(np.asarray(y_score, dtype="float64"), 0.0, 1.0)
+    return float(np.mean((s - y) ** 2))
 
 
 def best_threshold_for_f1(y_true, y_score) -> tuple[float, float]:
