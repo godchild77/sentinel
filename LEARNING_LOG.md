@@ -63,3 +63,9 @@ disagree; importance does not mean necessity (dropping top features changed litt
 **Revise:** why benign-only beats fit-on-everything for Isolation Forest; calibration table reading; SHAP additivity.
 **Next:** one more ablation (init_win_bytes + destination_port), then the single test run.
 
+## Session 6 — Phase 2 finished (real data)
+**Ran:** the 3-feature ablation and the single test-set run.
+**Learned:** dropping the top SHAP features cost at most 0.0027 F1, so no shortcut dependence found. On the test set the ranking was excellent (PR-AUC 0.998-0.9996) but recall fell (RF 0.967, XGBoost 0.917) because the threshold from validation was too strict for the later time period. A threshold is not a permanent constant.
+**Revise:** difference between ranking quality (AUC) and a fixed threshold; why the test set may be used only once.
+**Next:** Phase 3, the PyTorch autoencoder.
+

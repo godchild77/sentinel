@@ -209,6 +209,63 @@ attack behaviour (a shortcut). Next ablation: drop init_win_bytes_forward, init_
 4. Scores must be thresholded on validation; they are not probabilities.
 5. None of this shows real-network performance (lab data, 2017, possible shortcuts).
 
-## Planned next runs
-- EXP-008: ablate init_win_bytes_forward, init_win_bytes_backward and destination_port together.
-- EXP-009: test split, ONCE, for the chosen model (`--evaluate-test`), threshold frozen from validation.
+## EXP-008: shortcut test, drop init_win_bytes_forward, init_win_bytes_backward and destination_port (validation)
+
+Command: `--models random_forest xgboost --drop-features init_win_bytes_forward init_win_bytes_backward destination_port`
+(300,000-row train sample, temporal split).
+
+| Run | Model | Precision | Recall | F1 (best F1 thr.) | PR-AUC | Brier |
+|---|---|---:|---:|---:|---:|---:|
+| EXP-002 (all features) | random_forest | 0.9831 | 0.9910 | 0.9871 | 0.9902 | 0.0168 |
+| EXP-008 (3 dropped) | random_forest | 0.9824 | 0.9888 | 0.9855 | 0.9906 | 0.0116 |
+| EXP-002 (all features) | xgboost | 0.9836 | 0.9879 | 0.9857 | 0.9918 | 0.0426 |
+| EXP-008 (3 dropped) | xgboost | 0.9796 | 0.9864 | 0.9830 | 0.9875 | 0.0267 |
+
+At threshold 0.5 XGBoost still over-alarms (precision 0.8069, FPR 0.0481).
+
+Observations: removing all three features the SHAP analysis ranked highest costs at most 0.0027 F1 (XGBoost) and
+0.0016 (random forest); random forest PR-AUC is unchanged. The hypothesis that these features act as a lab-specific
+shortcut the models cannot do without is NOT supported on this dataset: other features carry the same information.
+This does not prove the features are harmless (the dataset is one lab, so a shortcut shared by all its machines would
+not show up here); it shows the scores do not depend on them. Brier improved for both models without the features
+(random forest 0.0168 to 0.0116; xgboost 0.0426 to 0.0267); we have not investigated why.
+
+## EXP-009: test split, scored once, threshold frozen from validation
+
+Command: `--models random_forest xgboost --evaluate-test --show-per-class`. Model choice was declared BEFORE the run:
+random forest primary (lower Brier, same tuned F1, sensible default threshold), XGBoost reported as secondary, no
+switching afterwards. Validation numbers reproduced EXP-002 exactly (fixed seed). Thresholds: random forest 0.4952,
+xgboost 0.9858 (best F1 on validation). Test split: 378,154 flows, the latest 15% of each class.
+
+| Split | Model | Precision | Recall | F1 | PR-AUC | ROC-AUC | FPR | Brier |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| validation | random_forest | 0.9831 | 0.9910 | 0.9871 | 0.9902 | 0.9979 | 0.0035 | 0.0168 |
+| TEST | random_forest | 0.9983 | 0.9674 | 0.9826 | 0.9981 | 0.9995 | 0.0003 | 0.0055 |
+| validation | xgboost | 0.9836 | 0.9879 | 0.9857 | 0.9918 | 0.9983 | 0.0034 | 0.0426 |
+| TEST | xgboost | 0.9998 | 0.9165 | 0.9563 | 0.9996 | 0.9999 | 0.0000 | 0.0015 |
+
+Observations: (1) The ranking quality (PR-AUC, ROC-AUC) is as good or better on test than on validation, and the
+false-alarm rate is lower. (2) Recall dropped: random forest missed about 3.3% of attacks on test vs 0.9% on
+validation; XGBoost about 8.4% vs 1.2%. So the F1 fell (0.9826 and 0.9563) because the validation threshold was too
+strict for the test period, not because the model stopped separating attacks from benign. (3) XGBoost, whose
+threshold (0.9858) sits very high on an uncalibrated score, lost the most. (4) Likely explanation, NOT tested: the
+score distribution shifts between the validation and test time periods, so a threshold tuned on one period does not
+carry over. We did not look at what threshold would have worked on test, because tuning on test would spoil it.
+(5) Per-class test numbers were not printed (the flag prints validation per-class only).
+
+The test set is now spent: do not tune anything further against it.
+
+## Phase 2 conclusions (final)
+1. Tree models separate these attacks from benign traffic very well on this benchmark (validation F1 about 0.986,
+   test PR-AUC 0.998-0.9996).
+2. The headline honest number is the TEST result at a threshold chosen on validation: F1 0.9826 (random forest)
+   and 0.9563 (XGBoost). Do not quote the validation F1 as the final result.
+3. Random split flatters the models; use time-based numbers.
+4. Unsupervised Isolation Forest (F1 0.66) catches floods but misses scans and brute force: possible complementary
+   alert, not a replacement.
+5. XGBoost scores are not probabilities; random forest is better calibrated.
+6. Dropping the top SHAP features (init_win_bytes_*, destination_port) cost little: no evidence of dependence.
+7. A fixed threshold is fragile across time: it lost recall on the later test period. Phase 4+ should monitor
+   alert rates and recheck thresholds on recent data.
+8. Limits: one lab dataset from 2017, possible label noise, rare classes with 2-36 examples, one seed, 300,000-row
+   training sample (not the full 1.76M training rows).

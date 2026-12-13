@@ -1,0 +1,395 @@
+{
+  "args": {
+    "models": [
+      "random_forest",
+      "xgboost"
+    ],
+    "max_train_rows": 300000,
+    "drop_features": [
+      "init_win_bytes_forward",
+      "init_win_bytes_backward",
+      "destination_port"
+    ],
+    "show_per_class": false,
+    "calibration": false,
+    "save_model": false,
+    "model_dir": "models",
+    "evaluate_test": false,
+    "processed_dir": null,
+    "seed": 42
+  },
+  "n_train": 300000,
+  "n_val": 378154,
+  "results": [
+    {
+      "model": "random_forest",
+      "fit_seconds": 18.0,
+      "val_at_0.5": {
+        "threshold": 0.5,
+        "precision": 0.9815663905251869,
+        "recall": 0.9889134213369662,
+        "f1": 0.985226209048362,
+        "false_positive_rate": 0.0037735488859121902,
+        "accuracy": 0.9949914585063229,
+        "roc_auc": 0.9975163920388891,
+        "pr_auc": 0.9905657372320665,
+        "brier": 0.011555484531903984,
+        "tp": 63153,
+        "fp": 1186,
+        "fn": 708,
+        "tn": 313107
+      },
+      "val_at_best_f1": {
+        "threshold": 0.5581239852851965,
+        "precision": 0.9823576084758157,
+        "recall": 0.9887568312428556,
+        "f1": 0.9855468323214036,
+        "false_positive_rate": 0.0036080981759059223,
+        "accuracy": 0.995102524368379,
+        "roc_auc": 0.9975163920388891,
+        "pr_auc": 0.9905657372320665,
+        "brier": 0.011555484531903984,
+        "tp": 63143,
+        "fp": 1134,
+        "fn": 718,
+        "tn": 313159
+      },
+      "val_at_precision_0.90": {
+        "threshold": 0.27831135591988604,
+        "precision": 0.9405997950180474,
+        "recall": 0.9915911119462583,
+        "f1": 0.9654226125137212,
+        "false_positive_rate": 0.012723795948366652,
+        "accuracy": 0.9880048868979304,
+        "roc_auc": 0.9975163920388891,
+        "pr_auc": 0.9905657372320665,
+        "brier": 0.011555484531903984,
+        "tp": 63324,
+        "fp": 3999,
+        "fn": 537,
+        "tn": 310294
+      },
+      "val_per_class": {
+        "BENIGN": {
+          "rows": 314293,
+          "flagged_rate": 0.0036
+        },
+        "DoS Hulk": {
+          "rows": 25927,
+          "flagged_rate": 0.9966
+        },
+        "DDoS": {
+          "rows": 19202,
+          "flagged_rate": 0.9984
+        },
+        "PortScan": {
+          "rows": 13604,
+          "flagged_rate": 1.0
+        },
+        "DoS GoldenEye": {
+          "rows": 1543,
+          "flagged_rate": 0.908
+        },
+        "FTP - Patator": {
+          "rows": 890,
+          "flagged_rate": 0.9989
+        },
+        "DoS slowloris": {
+          "rows": 808,
+          "flagged_rate": 1.0
+        },
+        "DoS Slowhttptest": {
+          "rows": 784,
+          "flagged_rate": 0.8138
+        },
+        "SSH - Patator": {
+          "rows": 483,
+          "flagged_rate": 0.9213
+        },
+        "Bot": {
+          "rows": 292,
+          "flagged_rate": 0.1575
+        },
+        "Web Attack - Brute Force": {
+          "rows": 220,
+          "flagged_rate": 0.9364
+        },
+        "Web Attack - XSS": {
+          "rows": 98,
+          "flagged_rate": 0.9592
+        },
+        "Infiltration": {
+          "rows": 5,
+          "flagged_rate": 0.4
+        },
+        "Web Attack - Sql Injection": {
+          "rows": 3,
+          "flagged_rate": 0.0
+        },
+        "Heartbleed": {
+          "rows": 2,
+          "flagged_rate": 0.0
+        }
+      },
+      "top_features": {
+        "bwd_packet_length_std": 0.0765,
+        "packet_length_std": 0.0714,
+        "packet_length_variance": 0.0672,
+        "average_packet_size": 0.0668,
+        "max_packet_length": 0.0542,
+        "bwd_packet_length_max": 0.052,
+        "bwd_bytes_per_packet": 0.0407,
+        "fwd_packet_length_max": 0.0389,
+        "bwd_packet_length_mean": 0.0341,
+        "packet_length_mean": 0.0292
+      },
+      "val_calibration": [
+        {
+          "bin": "0.0-0.1",
+          "n": 269668,
+          "mean_predicted": 0.0022,
+          "observed_attack_rate": 0.0016
+        },
+        {
+          "bin": "0.1-0.2",
+          "n": 10694,
+          "mean_predicted": 0.1601,
+          "observed_attack_rate": 0.0065
+        },
+        {
+          "bin": "0.2-0.3",
+          "n": 32353,
+          "mean_predicted": 0.2613,
+          "observed_attack_rate": 0.0038
+        },
+        {
+          "bin": "0.3-0.4",
+          "n": 910,
+          "mean_predicted": 0.344,
+          "observed_attack_rate": 0.0582
+        },
+        {
+          "bin": "0.4-0.5",
+          "n": 190,
+          "mean_predicted": 0.4446,
+          "observed_attack_rate": 0.1158
+        },
+        {
+          "bin": "0.5-0.6",
+          "n": 130,
+          "mean_predicted": 0.557,
+          "observed_attack_rate": 0.5154
+        },
+        {
+          "bin": "0.6-0.7",
+          "n": 148,
+          "mean_predicted": 0.6622,
+          "observed_attack_rate": 0.8041
+        },
+        {
+          "bin": "0.7-0.8",
+          "n": 232,
+          "mean_predicted": 0.7596,
+          "observed_attack_rate": 0.8879
+        },
+        {
+          "bin": "0.8-0.9",
+          "n": 472,
+          "mean_predicted": 0.8577,
+          "observed_attack_rate": 0.8771
+        },
+        {
+          "bin": "0.9-1.0",
+          "n": 63357,
+          "mean_predicted": 0.9989,
+          "observed_attack_rate": 0.9841
+        }
+      ]
+    },
+    {
+      "model": "xgboost",
+      "fit_seconds": 6.9,
+      "val_at_0.5": {
+        "threshold": 0.5,
+        "precision": 0.8069136306773214,
+        "recall": 0.989837302892219,
+        "f1": 0.889063917467774,
+        "false_positive_rate": 0.048127066145284815,
+        "accuracy": 0.9582841910967489,
+        "roc_auc": 0.9966519304737453,
+        "pr_auc": 0.9875480421240931,
+        "brier": 0.02666276427442311,
+        "tp": 63212,
+        "fp": 15126,
+        "fn": 649,
+        "tn": 299167
+      },
+      "val_at_best_f1": {
+        "threshold": 0.9126769304275513,
+        "precision": 0.9795508972724163,
+        "recall": 0.9863766618123737,
+        "f1": 0.9829519299039535,
+        "false_positive_rate": 0.0041839939165046625,
+        "accuracy": 0.9942219307477905,
+        "roc_auc": 0.9966519304737453,
+        "pr_auc": 0.9875480421240931,
+        "brier": 0.02666276427442311,
+        "tp": 62991,
+        "fp": 1315,
+        "fn": 870,
+        "tn": 312978
+      },
+      "val_at_precision_0.90": {
+        "threshold": 0.7207738757133484,
+        "precision": 0.9027940629736608,
+        "recall": 0.9886472181769781,
+        "f1": 0.9437721887962928,
+        "false_positive_rate": 0.02162949858889635,
+        "accuracy": 0.980105988565505,
+        "roc_auc": 0.9966519304737453,
+        "pr_auc": 0.9875480421240931,
+        "brier": 0.02666276427442311,
+        "tp": 63136,
+        "fp": 6798,
+        "fn": 725,
+        "tn": 307495
+      },
+      "val_per_class": {
+        "BENIGN": {
+          "rows": 314293,
+          "flagged_rate": 0.0042
+        },
+        "DoS Hulk": {
+          "rows": 25927,
+          "flagged_rate": 0.9945
+        },
+        "DDoS": {
+          "rows": 19202,
+          "flagged_rate": 0.9965
+        },
+        "PortScan": {
+          "rows": 13604,
+          "flagged_rate": 1.0
+        },
+        "DoS GoldenEye": {
+          "rows": 1543,
+          "flagged_rate": 0.9041
+        },
+        "FTP - Patator": {
+          "rows": 890,
+          "flagged_rate": 0.9966
+        },
+        "DoS slowloris": {
+          "rows": 808,
+          "flagged_rate": 1.0
+        },
+        "DoS Slowhttptest": {
+          "rows": 784,
+          "flagged_rate": 0.7462
+        },
+        "SSH - Patator": {
+          "rows": 483,
+          "flagged_rate": 0.9213
+        },
+        "Bot": {
+          "rows": 292,
+          "flagged_rate": 0.1575
+        },
+        "Web Attack - Brute Force": {
+          "rows": 220,
+          "flagged_rate": 0.9318
+        },
+        "Web Attack - XSS": {
+          "rows": 98,
+          "flagged_rate": 0.9694
+        },
+        "Infiltration": {
+          "rows": 5,
+          "flagged_rate": 0.0
+        },
+        "Web Attack - Sql Injection": {
+          "rows": 3,
+          "flagged_rate": 0.0
+        },
+        "Heartbleed": {
+          "rows": 2,
+          "flagged_rate": 1.0
+        }
+      },
+      "top_features": {
+        "bwd_packet_length_std": 0.3726,
+        "average_packet_size": 0.3263,
+        "idle_mean": 0.0355,
+        "fwd_packet_length_max": 0.0221,
+        "flow_bytes_s": 0.013,
+        "active_min": 0.0123,
+        "bwd_packet_length_mean": 0.0117,
+        "bwd_iat_total": 0.0109,
+        "bwd_header_length": 0.0103,
+        "fwd_bwd_packet_ratio": 0.0095
+      },
+      "val_calibration": [
+        {
+          "bin": "0.0-0.1",
+          "n": 270918,
+          "mean_predicted": 0.0024,
+          "observed_attack_rate": 0.0016
+        },
+        {
+          "bin": "0.1-0.2",
+          "n": 17454,
+          "mean_predicted": 0.1511,
+          "observed_attack_rate": 0.0039
+        },
+        {
+          "bin": "0.2-0.3",
+          "n": 5458,
+          "mean_predicted": 0.2432,
+          "observed_attack_rate": 0.0181
+        },
+        {
+          "bin": "0.3-0.4",
+          "n": 2327,
+          "mean_predicted": 0.3429,
+          "observed_attack_rate": 0.0056
+        },
+        {
+          "bin": "0.4-0.5",
+          "n": 3659,
+          "mean_predicted": 0.4553,
+          "observed_attack_rate": 0.0074
+        },
+        {
+          "bin": "0.5-0.6",
+          "n": 6067,
+          "mean_predicted": 0.5394,
+          "observed_attack_rate": 0.0087
+        },
+        {
+          "bin": "0.6-0.7",
+          "n": 1831,
+          "mean_predicted": 0.6772,
+          "observed_attack_rate": 0.0087
+        },
+        {
+          "bin": "0.7-0.8",
+          "n": 2621,
+          "mean_predicted": 0.7459,
+          "observed_attack_rate": 0.0198
+        },
+        {
+          "bin": "0.8-0.9",
+          "n": 3456,
+          "mean_predicted": 0.8418,
+          "observed_attack_rate": 0.0237
+        },
+        {
+          "bin": "0.9-1.0",
+          "n": 64363,
+          "mean_predicted": 0.9989,
+          "observed_attack_rate": 0.979
+        }
+      ]
+    }
+  ]
+}

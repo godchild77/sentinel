@@ -10,7 +10,7 @@ It never blocks accounts or modifies systems; a human approves everything.
 | Phase | Scope | Hours (target) | State |
 |---|---|---|---|
 | 1 | Setup, data engineering, features, splits, event schema | 4-5 | **Done; run on real CIC-IDS2017 (see EXPERIMENTS.md)** |
-| 2 | LogReg / RF / XGBoost / Isolation Forest, thresholds, SHAP | 8-10 | **2A in progress: metrics + baselines coded and tested on synthetic data; real run pending** |
+| 2 | LogReg / RF / XGBoost / Isolation Forest, thresholds, SHAP | 8-10 | **Done on real data (EXP-002..009 in EXPERIMENTS.md); test split scored once** |
 | 3 | PyTorch autoencoder | 4-5 | not started |
 | 4 | FastAPI, PostgreSQL, incident correlation | 5-6 | not started |
 | 5 | RAG (Qdrant/Chroma + sentence-transformers) | 4-5 | not started |

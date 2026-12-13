@@ -73,3 +73,10 @@ features. I would ablate those features, check the test split once, and test on 
 **Q: Why might SHAP and built-in importance disagree?** Built-in (gain) importance measures split quality in training; mean |SHAP| measures average effect on predictions. Both depend on correlated features sharing credit.
 **Q: What would you do before trusting this model?** Ablate suspected shortcuts (init_win_bytes, destination_port), evaluate once on the test split, and test on a second dataset.
 
+## Phase 2 final results: your headline answers
+**Q: What is your final result?** On the held-out test split (latest 15% of each class), random forest: precision 0.9983, recall 0.9674, F1 0.9826, PR-AUC 0.9981, with the threshold fixed on validation. XGBoost: F1 0.9563. Lab data from 2017, so not a real-network claim.
+**Q: Why did the test F1 come out lower than validation although PR-AUC was higher?** The model ranks flows just as well or better (PR-AUC, ROC-AUC), but the threshold chosen on validation was too strict for the later test period, so recall dropped (RF 99.1% to 96.7%; XGBoost 98.8% to 91.7%). Likely a distribution shift over time (my hypothesis, not tested). Fix to try: choose thresholds on more recent data and monitor alert rates.
+**Q: Why did you pick random forest as primary?** I decided before touching the test set: better Brier score (0.0168 vs 0.0426), same tuned F1, sensible default threshold. I reported XGBoost too and did not switch after seeing results.
+**Q: Did you check for shortcut features?** Yes: dropped init_win_bytes_forward/backward and destination_port together; F1 moved by at most 0.0027. That says the scores don't depend on them, not that the dataset has no shortcuts.
+**Q: What are the limits?** One synthetic lab dataset, rare classes with 2-36 examples, one seed, 300k training sample, no repeated runs.
+
