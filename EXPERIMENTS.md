@@ -269,3 +269,119 @@ The test set is now spent: do not tune anything further against it.
    alert rates and recheck thresholds on recent data.
 8. Limits: one lab dataset from 2017, possible label noise, rare classes with 2-36 examples, one seed, 300,000-row
    training sample (not the full 1.76M training rows).
+
+## EXP-010: autoencoder, unsupervised (real data, validation, temporal split)
+
+Same 300,000-row train sample and 378,154 validation rows as EXP-002/003. Network: features -> 64 -> 32 -> 8 -> 32 ->
+64 -> features, Adam lr 0.001, batch 512, at most 30 epochs, early stopping patience 3 on a 10% holdout of the
+TRAIN rows (never validation). Inputs clipped to +/-10. `autoencoder_benign` trains on benign rows only;
+`autoencoder_all` trains on every row and ignores labels. Fit time about 83 s and 122 s on the user's machine.
+Test split NOT used.
+
+| Model / threshold | Precision | Recall | F1 | PR-AUC | ROC-AUC | FPR |
+|---|---:|---:|---:|---:|---:|---:|
+| autoencoder_benign at 0.5 | 0.5297 | 0.7616 | 0.6248 | 0.8142 | 0.9485 | 0.1374 |
+| autoencoder_benign, best F1 | 0.9234 | 0.6140 | 0.7375 | 0.8142 | 0.9485 | 0.0104 |
+| autoencoder_benign, precision >= 0.90 | 0.9002 | 0.6204 | 0.7346 | 0.8142 | 0.9485 | 0.0140 |
+| autoencoder_all at 0.5 | 0.0757 | 0.0104 | 0.0182 | 0.1591 | 0.5290 | 0.0257 |
+| autoencoder_all, best F1 | 0.2232 | 0.9961 | 0.3647 | 0.1591 | 0.5290 | 0.7043 |
+| iforest_benign, best F1 (EXP-003) | 0.6096 | 0.7246 | 0.6622 | 0.5549 | 0.9103 | 0.0943 |
+| random_forest, best F1 (EXP-002, supervised) | 0.9831 | 0.9910 | 0.9871 | 0.9902 | 0.9979 | 0.0035 |
+
+`autoencoder_all` never reached 90% precision at any threshold.
+
+Share of each true class flagged at each model's own best-F1 threshold (BENIGN = false-alarm rate). NOTE the
+detectors sit at different false-alarm rates (autoencoder 1.0% vs Isolation Forest 9.4%), so this is not an equal comparison.
+
+| Class (val rows) | autoencoder_benign | iforest_benign (EXP-003) | autoencoder_all |
+|---|---:|---:|---:|
+| BENIGN (314,293) | 0.0104 | 0.0943 | 0.7043 |
+| DoS Hulk (25,927) | 0.9713 | 0.9921 | 0.9980 |
+| DDoS (19,202) | 0.1877 | 0.8959 | 0.9913 |
+| PortScan (13,604) | 0.6906 | 0.0246 | 1.0000 |
+| DoS GoldenEye (1,543) | 0.1724 | 0.4556 | 1.0000 |
+| FTP - Patator (890) | 0.0000 | 0.5865 | 1.0000 |
+| DoS slowloris (808) | 0.6597 | 0.9839 | 1.0000 |
+| DoS Slowhttptest (784) | 0.2832 | 0.9911 | 1.0000 |
+| SSH - Patator (483) | 0.0000 | 0.0000 | 1.0000 |
+| Bot (292) | 0.0000 | 0.6781 | 0.9110 |
+| Web Attack - Brute Force (220) | 0.0000 | 0.0500 | 1.0000 |
+| Web Attack - XSS (98) | 0.0000 | 0.0306 | 1.0000 |
+| Infiltration (5) / SQL injection (3) / Heartbleed (2) | 1.0 / 0.0 / 1.0 | 1.0 / 0.0 / 1.0 | 1.0 each |
+
+Training curves (holdout MSE in standardized units): autoencoder_benign ran all 30 epochs without early stopping,
+holdout 0.07117 at epoch 1, 0.01234 at epoch 25, 0.01187 at epoch 30, train 0.01158. autoencoder_all: holdout 0.01432,
+train 0.01377 at epoch 30.
+
+Observations:
+1. Trained on benign only, the autoencoder ranks flows clearly better than Isolation Forest (PR-AUC 0.8142 vs 0.5549,
+   ROC-AUC 0.9485 vs 0.9103) and at its best-F1 point has a 1.0% false-alarm rate instead of 9.4%. It is still far
+   below the supervised models (best F1 0.7375 vs 0.9871), as expected without attack labels.
+2. (SUPERSEDED by EXP-011: at equal false alarms this does not hold.) The two unsupervised detectors seemed to catch different attacks: the autoencoder flags PortScan (69% vs 2.5%) while
+   Isolation Forest flags DDoS (90% vs 19%), FTP-Patator, Bot and the slow DoS attacks far more. Caveat: Isolation Forest
+   was run at 9.4% false alarms, so some of its recall is just more alarms. EXP-011 compares at equal false-alarm rates.
+3. Both miss SSH-Patator entirely; the autoencoder also flags none of Bot, FTP-Patator, Web brute force or XSS.
+4. Training on all rows breaks it: ROC-AUC 0.5290 is about a coin flip, PR-AUC 0.1591 is below the validation attack
+   share (about 0.169, from the dummy accuracy 0.8311 in EXP-002), and at best F1 it flags 70% of benign. Same lesson as
+   Isolation Forest (iforest_all PR-AUC 0.2755), stronger here. Likely reason, NOT tested: with 17% attacks in
+   training, the network learns to rebuild the repetitive attack flows too, so errors stop separating the classes.
+5. The 0.5 default means "error equals the 99th percentile of held-out benign TRAIN flows", yet 13.7% of validation
+   benign flows exceed it. Validation is later in time than train, so this is consistent with the shift hypothesis from
+   EXP-009 (hypothesis only; random-vs-temporal for the autoencoder was not run).
+6. Not converged: holdout loss was still falling slowly at epoch 30 (cap reached). More epochs may help; untested.
+7. Rare classes (2-5 rows) are anecdotes. Brier for these scores is not meaningful (scores are squashed errors, not probabilities).
+
+## EXP-011: fair comparison at equal false alarms, and longer training (real data, validation)
+
+Part A: `--models autoencoder_benign iforest_benign --per-class-at-fpr 0.01`. Both detectors set to flag about 1% of benign
+flows (actual 0.0100 each). The first 30 epochs of the autoencoder reproduced EXP-010 exactly (fixed seed).
+
+| At 1.00% false alarms | Precision | Recall | F1 |
+|---|---:|---:|---:|
+| autoencoder_benign | 0.9257 | 0.6128 | 0.7374 |
+| iforest_benign | 0.2575 | 0.0171 | 0.0320 |
+
+| Class (val rows) | autoencoder_benign | iforest_benign |
+|---|---:|---:|
+| DoS Hulk (25,927) | 0.9713 | 0.0011 |
+| DDoS (19,202) | 0.1875 | 0.0000 |
+| PortScan (13,604) | 0.6851 | 0.0037 |
+| DoS GoldenEye (1,543) | 0.1724 | 0.0032 |
+| FTP - Patator (890) | 0.0000 | 0.0000 |
+| DoS slowloris (808) | 0.6597 | 0.6448 |
+| DoS Slowhttptest (784) | 0.2832 | 0.6097 |
+| SSH - Patator (483), Bot (292), Web BF (220), XSS (98) | 0.0000 each | 0.0000 each |
+| Infiltration (5) / SQL injection (3) / Heartbleed (2) | 1.0 / 0.0 / 1.0 | 1.0 / 0.0 / 1.0 |
+
+Observations: (1) At equal false alarms the autoencoder is far better: 61% of attacks vs 1.7%. (2) Isolation Forest's
+earlier catches of DoS Hulk, DDoS and PortScan came from its 9.4% false-alarm rate; at 1% it gets almost none. The
+"complementary detectors" idea from EXP-010 is mostly an artifact of unequal alarm rates. (3) The one place
+Isolation Forest is better is DoS Slowhttptest (61% vs 28%); slowloris is about equal. (4) Neither detects SSH-Patator,
+Bot, web brute force or XSS at 1% false alarms. (5) Last three rows have 2-5 examples: anecdotes.
+
+Part B: `--models autoencoder_benign --ae-epochs 100`. Early stopping ended training at epoch 54 and restored the best epoch
+(holdout loss 0.01029, about 3.6 minutes); 30-epoch run had holdout loss 0.01187.
+
+| Autoencoder | Best-F1 precision | Best-F1 recall | Best F1 | Recall at precision 0.90 | PR-AUC | ROC-AUC |
+|---|---:|---:|---:|---:|---:|---:|
+| 30 epochs (EXP-010) | 0.9234 | 0.6140 | 0.7375 | 0.6204 | 0.8142 | 0.9485 |
+| up to 100, stopped at 54 | 0.5616 | 0.8970 | 0.6907 | 0.5332 | 0.7830 | 0.9402 |
+
+Observations: (1) Training longer reduced the rebuild error on held-out normal training flows but made DETECTION worse on
+validation (PR-AUC 0.8142 to 0.7830; recall at 90% precision 0.62 to 0.53). Lower reconstruction loss is not the same as a
+better detector. (2) Likely reason, NOT tested: a better-trained network also rebuilds attack flows better, shrinking the
+gap. (3) The best-F1 point moved to a different regime (14.2% false alarms), so best F1 is a shaky summary for weak
+detectors; the fixed false-alarm view is more reliable. (4) Decision: keep the 30-epoch configuration. This was chosen on
+validation after trying two settings. No autoencoder number was computed on the test split.
+
+## Phase 3 conclusions (final)
+1. An autoencoder trained on benign flows only is a useful unsupervised detector here: at 1% false alarms it flags 61%
+   of attacks (precision 0.93), versus 1.7% for Isolation Forest. It is still much weaker than the supervised models
+   (best F1 0.74 vs 0.99), which is the price of needing no attack labels.
+2. Strong on floods and scans (DoS Hulk 97%, PortScan 69%, slowloris 66%); blind to SSH-Patator, Bot, FTP-Patator, web
+   brute force and XSS.
+3. Training on all rows destroys it (ROC-AUC 0.53): it needs a clean baseline of normal traffic.
+4. More training did not help (PR-AUC fell). Reconstruction loss is not the metric to optimise.
+5. Compare detectors at equal false-alarm rates. Unequal rates produced a wrong conclusion in EXP-010 that EXP-011 corrected.
+6. Limits: one dataset (2017 lab), one seed, 300,000-row sample, validation only (the test split was spent in EXP-009),
+   rare classes of 2-5 rows, hypotheses above untested.

@@ -80,3 +80,26 @@ features. I would ablate those features, check the test split once, and test on 
 **Q: Did you check for shortcut features?** Yes: dropped init_win_bytes_forward/backward and destination_port together; F1 moved by at most 0.0027. That says the scores don't depend on them, not that the dataset has no shortcuts.
 **Q: What are the limits?** One synthetic lab dataset, rare classes with 2-36 examples, one seed, 300k training sample, no repeated runs.
 
+## Phase 3 prep: autoencoder (design questions you can answer now; results come after EXP-010)
+**Q: What is an autoencoder and how does it detect attacks?** A network trained to rebuild its input through a tiny middle layer. Trained only on normal flows, it rebuilds them well; flows unlike what it saw rebuild badly, so high reconstruction error flags them.
+**Q: Why train on benign only?** If attacks are in the training data the network learns to rebuild them too (the same contamination problem Isolation Forest showed, where fitting on everything flagged 35% of benign flows). `autoencoder_all` exists to measure that.
+**Q: Why might it beat Isolation Forest?** It learns relationships between features, not one feature at a time. (A hypothesis until EXP-010 shows it.)
+**Q: Where could it fail?** Attacks that look like ordinary small flows (port scans, brute force) may rebuild fine. Also very rare data in training and a threshold that ages over time.
+**Q: How did you prevent leakage?** Early-stopping holdout and the score scale come from train benign rows; the threshold is chosen on validation; the test set was already spent in EXP-009 and is not used for tuning.
+**Q: Why clip inputs to +/-10?** Squared error is dominated by a handful of extreme flows; clipping keeps training stable. The value is a guess, flagged as such.
+**Q: Why not SHAP here?** SHAP needs a model with a clear output per class; for an autoencoder the natural explanation is which features it failed to rebuild (`top_error_features`).
+
+## Phase 3 results: your numbers
+**Q: How did the autoencoder do?** Unsupervised, trained on benign flows only: PR-AUC 0.8142, ROC-AUC 0.9485, best F1 0.7375 at 1.0% false alarms (validation). Isolation Forest got PR-AUC 0.5549 and F1 0.6622 at 9.4% false alarms. Supervised random forest got F1 0.9871. So: better than Isolation Forest, far below supervised, and it needs no attack labels.
+**Q: Which attacks does it catch or miss?** It flags DoS Hulk (97%) and PortScan (69%, which Isolation Forest missed) but catches none of SSH-Patator, Bot, FTP-Patator, web brute force or XSS. Isolation Forest looked better on DDoS and slow DoS, but only because it was run at 9.4% false alarms (see below).
+**Q: What happened when you trained on all the data?** ROC-AUC 0.529, about random. Attacks in the training data get learned as normal. In practice you need a trusted clean baseline.
+**Q: Why compare at the same false-alarm rate?** A detector that raises more alarms catches more attacks automatically. Fixing the false-alarm rate makes the comparison fair.
+**Q: Anything suspicious in training?** The loss was still decreasing at the 30-epoch cap, so it is probably under-trained. And the default threshold (99th percentile of normal training errors) produced 13.7% alarms on later validation data, which hints at drift over time (hypothesis, untested).
+
+## Phase 3 final answers
+**Q: Autoencoder or Isolation Forest?** Compared at the same 1% false-alarm rate on validation: autoencoder recall 61% (precision 0.93), Isolation Forest recall 1.7%. The autoencoder is clearly better here, but both are far below supervised models (F1 0.74 vs 0.99), and both miss brute force, Bot and web attacks entirely.
+**Q: Did you ever change a conclusion because of new evidence?** Yes. I first thought the two unsupervised detectors were complementary. That was because Isolation Forest was running at 9.4% false alarms. At equal false alarms it caught almost nothing, so I withdrew the claim and documented the correction.
+**Q: Does a lower reconstruction loss mean a better detector?** No. Training longer cut the held-out reconstruction error (0.0119 to 0.0103) but PR-AUC fell from 0.81 to 0.78 and recall at 90% precision from 0.62 to 0.53. Probably because the network also learns to rebuild attacks (hypothesis, untested).
+**Q: When would you use an unsupervised detector at all?** When there are no attack labels, or to catch unknown attack types a supervised model never saw. I have not yet tested the unknown-attack case: that would be an experiment where a supervised model is trained without one attack class and compared to the autoencoder on that class.
+**Q: What did you not do?** No autoencoder result on the test split (it was spent on the supervised models), one seed, one dataset, no repeated runs.
+

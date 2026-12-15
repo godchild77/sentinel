@@ -11,7 +11,7 @@ It never blocks accounts or modifies systems; a human approves everything.
 |---|---|---|---|
 | 1 | Setup, data engineering, features, splits, event schema | 4-5 | **Done; run on real CIC-IDS2017 (see EXPERIMENTS.md)** |
 | 2 | LogReg / RF / XGBoost / Isolation Forest, thresholds, SHAP | 8-10 | **Done on real data (EXP-002..009 in EXPERIMENTS.md); test split scored once** |
-| 3 | PyTorch autoencoder | 4-5 | not started |
+| 3 | PyTorch autoencoder | 4-5 | **Done on real data (EXP-010, EXP-011); validation only** |
 | 4 | FastAPI, PostgreSQL, incident correlation | 5-6 | not started |
 | 5 | RAG (Qdrant/Chroma + sentence-transformers) | 4-5 | not started |
 | 6 | Claude API + LangGraph investigation agent | 5-6 | not started |
@@ -47,6 +47,11 @@ python -m sentinel.models.train --processed-dir data/processed/random --models r
 python -m sentinel.models.train --models xgboost random_forest --calibration --save-model
 python -m sentinel.models.explain --model-path models/xgboost.joblib
 python -m sentinel.models.explain --model-path models/random_forest.joblib
+
+# Phase 3: autoencoder (needs PyTorch: pip install -e ".[dev,explain,deep]")
+python -m sentinel.models.train --models autoencoder_benign autoencoder_all --show-per-class
+python -m sentinel.models.train --models autoencoder_benign iforest_benign --per-class-at-fpr 0.01
+python -m sentinel.models.train --models autoencoder_benign --ae-epochs 100
 ```
 
 ## Layout

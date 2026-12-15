@@ -21,6 +21,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.4"]
 explain = ["shap>=0.45"]
+deep = ["torch>=2.2"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -6,6 +6,9 @@
                 interactions and needs no scaling.
 * iforest_*     Isolation Forest (unsupervised anomaly detector, see models/anomaly.py):
                 iforest_benign learns from benign rows only; iforest_all ignores labels completely.
+* autoencoder_* Neural network (PyTorch) that squeezes a flow into 8 numbers and rebuilds it;
+                a big rebuild error = unusual flow. autoencoder_benign trains on benign rows
+                only, autoencoder_all on everything (labels ignored). See models/autoencoder.py.
 * xgboost       Trees built one after another, each fixing the previous trees' mistakes
                 (gradient boosting). Usually the strongest tabular model.
 
@@ -20,10 +23,14 @@ from sklearn.dummy import DummyClassifier
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 
-MODEL_NAMES = ("dummy", "logreg", "random_forest", "xgboost", "iforest_benign", "iforest_all")
+MODEL_NAMES = (
+    "dummy", "logreg", "random_forest", "xgboost", "iforest_benign", "iforest_all",
+    "autoencoder_benign", "autoencoder_all",
+)
 
 
-def make_model(name: str, y_train: np.ndarray, seed: int = 42):
+def make_model(name: str, y_train: np.ndarray, seed: int = 42, **params):
+    """`params` are optional overrides, used today only by the autoencoder (e.g. epochs=100)."""
     if name == "dummy":
         return DummyClassifier(strategy="prior")
     if name == "logreg":
@@ -47,4 +54,10 @@ def make_model(name: str, y_train: np.ndarray, seed: int = 42):
         from sentinel.models.anomaly import IsolationForestDetector
 
         return IsolationForestDetector(benign_only=(name == "iforest_benign"), seed=seed)
+    if name in ("autoencoder_benign", "autoencoder_all"):
+        from sentinel.models.autoencoder import AutoencoderDetector
+
+        return AutoencoderDetector(
+            benign_only=(name == "autoencoder_benign"), seed=seed, **params
+        )
     raise ValueError(f"Unknown model {name!r}; choose from {MODEL_NAMES}")

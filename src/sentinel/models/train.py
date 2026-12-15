@@ -34,6 +34,7 @@ from sentinel.models.evaluation import (
     calibration_table,
     compute_binary_metrics,
     per_class_detection_rate,
+    threshold_for_fpr,
     threshold_for_min_precision,
 )
 
@@ -66,9 +67,10 @@ def top_features(model, columns, k: int = 10) -> dict[str, float] | None:
     return {columns[i]: round(float(imp[i]), 4) for i in order}
 
 
-def fit_and_score(name, Xtr, ytr, Xva, yva, lva, Xte=None, yte=None, lte=None, seed=42):
+def fit_and_score(name, Xtr, ytr, Xva, yva, lva, Xte=None, yte=None, lte=None, seed=42,
+                  model_params=None, fpr_target=None):
     """Returns (result_dict, fitted_model, best_f1_threshold)."""
-    model = make_model(name, ytr, seed)
+    model = make_model(name, ytr, seed, **(model_params or {}))
     t0 = time.time()
     model.fit(Xtr, ytr)
     fit_s = time.time() - t0
@@ -89,6 +91,15 @@ def fit_and_score(name, Xtr, ytr, Xva, yva, lva, Xte=None, yte=None, lte=None, s
         "top_features": top_features(model, list(Xtr.columns)),
         "val_calibration": calibration_table(yva, s_val).round(4).to_dict("records"),
     }
+    if fpr_target is not None:  # same false-alarm rate for every model: a fair comparison
+        thr_fpr = threshold_for_fpr(yva, s_val, fpr_target)
+        result["val_at_fpr_target"] = {"fpr_target": fpr_target, "threshold": thr_fpr,
+                                        **compute_binary_metrics(yva, s_val, thr_fpr)}
+        result["val_per_class_at_fpr"] = (
+            per_class_detection_rate(lva, s_val >= thr_fpr).round(4).to_dict("index")
+        )
+    if hasattr(model, "history_"):
+        result["training_history"] = model.history_
     if Xte is not None:  # test touched once, threshold frozen from validation
         s_test = model.predict_proba(Xte)[:, 1]
         result["test_at_val_best_f1_threshold"] = compute_binary_metrics(yte, s_test, thr_f1)
@@ -132,6 +143,11 @@ def main() -> None:
                     help="save each trained model + threshold + feature names under --model-dir")
     ap.add_argument("--model-dir", default="models")
     ap.add_argument("--evaluate-test", action="store_true", help="also score the TEST split (once)")
+    ap.add_argument("--per-class-at-fpr", type=float, default=None, metavar="RATE",
+                    help="also print per-class recall when each model is set to flag about RATE "
+                         "of benign flows (e.g. 0.01): compares models at equal false alarms")
+    ap.add_argument("--ae-epochs", type=int, default=None,
+                    help="autoencoder only: maximum training epochs (default 30)")
     ap.add_argument("--processed-dir", default=None)
     ap.add_argument("--seed", type=int, default=42)
     args = ap.parse_args()
@@ -150,7 +166,10 @@ def main() -> None:
     results = []
     for name in args.models:
         log.info("Training %s ...", name)
-        result, model, thr = fit_and_score(name, Xtr, ytr, Xva, yva, lva, *test, seed=args.seed)
+        params = {"epochs": args.ae_epochs} \
+            if name.startswith("autoencoder") and args.ae_epochs else None
+        result, model, thr = fit_and_score(name, Xtr, ytr, Xva, yva, lva, *test, seed=args.seed,
+                                           model_params=params, fpr_target=args.per_class_at_fpr)
         results.append(result)
         if args.save_model:
             meta = {"n_train": len(Xtr), "dropped_features": list(drop),
@@ -171,6 +190,13 @@ def main() -> None:
             print(f"\nPer-class flagged rate, validation ({r['model']}): "
                   "BENIGN = false-alarm rate, attacks = recall")
             print(pd.DataFrame(r["val_per_class"]).T.to_string())
+    if args.per_class_at_fpr:
+        for r in results:
+            m = r["val_at_fpr_target"]
+            print(f"\nAt a fixed false-alarm rate of about {args.per_class_at_fpr:.2%} "
+                  f"({r['model']}): precision {m['precision']:.4f}  recall {m['recall']:.4f}  "
+                  f"f1 {m['f1']:.4f}  actual fpr {m['false_positive_rate']:.4f}")
+            print(pd.DataFrame(r["val_per_class_at_fpr"]).T.to_string())
     for r in results:
         if r["top_features"]:
             print(f"\nTop features ({r['model']}): {r['top_features']}")

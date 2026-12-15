@@ -128,3 +128,19 @@ def per_class_detection_rate(labels, y_pred) -> pd.DataFrame:
     df = pd.DataFrame({"label": np.asarray(labels), "flagged": np.asarray(y_pred).astype(int)})
     out = df.groupby("label")["flagged"].agg(rows="size", flagged_rate="mean")
     return out.sort_values("rows", ascending=False)
+
+
+def threshold_for_fpr(y_true, y_score, max_fpr: float) -> float:
+    """Threshold that flags about `max_fpr` of the BENIGN flows (score >= threshold is an alert).
+
+    Lets two detectors be compared at the SAME false-alarm rate. Without this, a detector that
+    raises more alarms looks better at catching attacks simply because it alarms more.
+    Ties can make the real rate slightly different from the target.
+    """
+    y_true = np.asarray(y_true).astype(int)
+    _check_binary(y_true)
+    if not 0 < max_fpr < 1:
+        raise ValueError("max_fpr must be between 0 and 1 (exclusive)")
+    benign = np.asarray(y_score)[y_true == 0]
+    return float(np.quantile(benign, 1.0 - max_fpr, method="higher"))
+

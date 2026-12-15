@@ -69,3 +69,21 @@ disagree; importance does not mean necessity (dropping top features changed litt
 **Revise:** difference between ranking quality (AUC) and a fixed threshold; why the test set may be used only once.
 **Next:** Phase 3, the PyTorch autoencoder.
 
+## Session 7 — Phase 3 started: the autoencoder
+**Concept:** a neural network with a narrow middle (8 numbers) is trained to rebuild its own input. Trained on normal traffic only, it rebuilds normal flows well and unusual flows badly; the rebuild error (mean squared difference) is the anomaly score.
+**Vocabulary:** encoder (squeezes), bottleneck / code (the 8 numbers), decoder (rebuilds), epoch (one pass over the data), batch (rows per update), loss (error being minimised), Adam (the update rule), early stopping (stop when a held-out score stops improving), holdout (benign rows set aside from train).
+**Built:** `autoencoder.py`, `autoencoder_benign` / `autoencoder_all`, 11 tests (all synthetic), save and load.
+**Not done yet:** the real run (EXP-010). Do not quote any autoencoder result until it exists.
+
+## Session 8 — Phase 3 first real run (EXP-010)
+**Learned:** autoencoder (benign-only) PR-AUC 0.81 vs Isolation Forest 0.55, with 1% instead of 9.4% false alarms; it catches PortScan but misses much of what Isolation Forest catches (DDoS, Bot, slow DoS), though at different false-alarm rates. Training on all rows destroys it (ROC-AUC 0.53). Loss was still falling at epoch 30.
+**Idea to remember:** compare detectors at the SAME false-alarm rate; otherwise the one that alarms more looks better.
+**Added code:** `--per-class-at-fpr`, `--ae-epochs`, `threshold_for_fpr`, training history saved in run JSON.
+**Next:** EXP-011.
+
+## Session 9 — Phase 3 finished (EXP-011)
+**Learned:** at equal false alarms (1%) the autoencoder caught 61% of attacks and Isolation Forest only 1.7%. My earlier reading ("different attacks, complementary") came from comparing detectors with different false-alarm rates and was wrong. Training longer lowered the reconstruction error but made detection worse (PR-AUC 0.81 to 0.78).
+**Mistake worth remembering:** unequal operating points can flip a conclusion. Always fix the false-alarm rate (or compare PR curves) before comparing detectors.
+**Revise:** why low reconstruction loss does not mean a good detector; why autoencoder_all fails.
+**Next:** Phase 4 (FastAPI, PostgreSQL, incident correlation).
+
