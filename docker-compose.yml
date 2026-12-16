@@ -1,0 +1,20 @@
+# Local PostgreSQL for SENTINEL (optional: the app also runs on SQLite with no setup).
+# Start:  docker compose up -d db        Stop:  docker compose down
+# The password comes from a .env file next to this file (copy .env.example). Never commit .env.
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: sentinel
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?copy .env.example to .env and set POSTGRES_PASSWORD}
+      POSTGRES_DB: sentinel
+    ports:
+      - "127.0.0.1:5432:5432"      # reachable from this computer only
+    volumes:
+      - sentinel_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sentinel -d sentinel"]
+      interval: 5s
+      retries: 10
+volumes:
+  sentinel_pg:

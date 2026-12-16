@@ -87,3 +87,14 @@ disagree; importance does not mean necessity (dropping top features changed litt
 **Revise:** why low reconstruction loss does not mean a good detector; why autoencoder_all fails.
 **Next:** Phase 4 (FastAPI, PostgreSQL, incident correlation).
 
+## Session 10 — Phase 4 built
+**Concepts:** a scoring service (same saved pipeline as training), a database for alerts and incidents, incident correlation (group alerts by source IP and time gap), an API with validation and an optional key.
+**Built:** `service/` (scoring, db, correlation, replay), `api/main.py`, identity files with an alignment check, 23 new tests (81 in total), Postgres compose file.
+**Bug found while testing:** a request containing NaN made FastAPI's own error reply fail to encode (a 500 instead of a 422). Fixed with a custom validation-error handler that also stops echoing the input back.
+**Honest status:** nothing about grouping quality is known yet; it needs the real replay (EXP-012).
+
+## Session 11 — Phase 4 replay on real data (EXP-012)
+**Learned:** the whole system reproduced the offline detector numbers (precision 0.9831, recall 0.9910). 64,376 alerts became 66 incidents. Small incidents were mostly false alarms; most false alarms were hidden inside port-scan incidents; the compression ratio is inflated by the benchmark.
+**Habit:** a share printed as 1.000 can be rounded (about 24 benign alerts were inside "pure" incidents); check totals by subtraction.
+**Next:** Phase 5, the RAG layer.
+

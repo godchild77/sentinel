@@ -385,3 +385,47 @@ validation after trying two settings. No autoencoder number was computed on the 
 5. Compare detectors at equal false-alarm rates. Unequal rates produced a wrong conclusion in EXP-010 that EXP-011 corrected.
 6. Limits: one dataset (2017 lab), one seed, 300,000-row sample, validation only (the test split was spent in EXP-009),
    rare classes of 2-5 rows, hypotheses above untested.
+
+## EXP-012: replay of the validation split through the Phase 4 system (real data)
+
+Command: `python -m sentinel.service.replay --model-path models/random_forest.joblib --split val --reset`.
+Random forest bundle, threshold 0.4952 (chosen on validation), correlation gap 300 s, rules fixed before the run.
+Database: SQLite. Labels are used only in the evaluation below, never for grouping. Test split not used.
+
+Detector on the replayed flows: 378,154 flows scored, 64,376 alerts, precision 0.9831, recall 0.9910 (identical to
+EXP-002 validation, so the service reproduces the offline result end to end).
+Alerts: 63,289 real attacks and 1,087 false alarms. Incidents: 66, an average of 975.39 alerts per incident.
+By purity: 48 incidents made only of false alarms, 17 at least 90% real attacks, 1 mixed. Severity: 37 low, 17 medium, 12 high.
+
+| Pattern name | Incidents | Alerts | Real-attack share | Top true labels (top 5 only) |
+|---|---:|---:|---:|---|
+| isolated | 37 | 45 | 0.022 | BENIGN 44, SQL injection 1 |
+| mixed | 16 | 96 | 0.500 | BENIGN 48, Bot 46, Infiltration 2 |
+| port-scan-like | 3 | 14,603 | 0.933 | PortScan 13,604, BENIGN 971, Bot 28 |
+| repeated-single-target | 10 | 49,632 | 1.000 (rounded) | DoS Hulk 25,895, DDoS 19,181, GoldenEye 1,403, FTP-Patator 890, slowloris 808 |
+
+By subtraction (1,087 - 44 - 48 - 971) the repeated-single-target incidents contain about 24 benign alerts, so
+"1.000" is rounded, not exactly pure. Their remaining labels (not printed) are presumably the other attacks, such as
+SSH-Patator and web attacks; this was not checked.
+
+Observations:
+1. Huge compression: 64,376 alerts became 66 incidents, and 99.8% of alerts (64,235) sit in just 13 of them
+   (port-scan-like and repeated-single-target). The ratio is largely a benchmark artifact: sustained floods and scans
+   from few sources. A real network would compress far less.
+2. Small incidents are mostly noise: "isolated" incidents were 97.8% benign (44 of 45 alerts). This is a possible
+   triage signal, but the one real alert among them was an SQL injection, a rare class, so a rule that hides
+   isolated incidents would hide low-and-slow attacks.
+3. False alarms hide inside real incidents: 971 of the 1,087 false-alarm alerts (89%) were absorbed into the
+   three port-scan-like incidents. Hypothesis, NOT checked: flows labelled benign came from the same source address
+   as the scan. Grouping by source IP therefore also hides false alarms, which makes those incidents look slightly
+   less pure than the attack behind them.
+4. The pattern names are too coarse to name the attack: repeated-single-target holds DoS Hulk, DDoS, FTP-Patator and
+   slowloris together. It says "one source hammering one target", which is true, but not which attack.
+5. 48 of 66 incidents are all false alarms, but they hold few alerts (the false alarms outside the scan incidents
+   total 116), so they are cheap to read.
+6. Limits: validation split with a threshold tuned on it (optimistic), one dataset, rules set by guess, top-5 labels only,
+   no check yet of which source IPs the incidents use.
+
+Possible follow-ups (not done): list the source IPs of the 66 incidents and test observation 3; split incident
+patterns finer using the detector's per-attack information; rerun with a shorter gap to see how sensitive the incident
+count is.

@@ -103,3 +103,14 @@ features. I would ablate those features, check the test split once, and test on 
 **Q: When would you use an unsupervised detector at all?** When there are no attack labels, or to catch unknown attack types a supervised model never saw. I have not yet tested the unknown-attack case: that would be an experiment where a supervised model is trained without one attack class and compared to the autoencoder on that class.
 **Q: What did you not do?** No autoencoder result on the test split (it was spent on the supervised models), one seed, one dataset, no repeated runs.
 
+## Phase 4 (design answers; real replay numbers come from EXP-012)
+**Q: What is incident correlation?** Grouping alerts from the same source IP within 5 minutes into one incident, with counts of hosts and ports and a rule-based pattern name, so an analyst reads incidents instead of thousands of alerts.
+**Q: Are the pattern names detections?** No. They are labels for reading, based on guessed thresholds. The detector only knows attack or not.
+**Q: Why keep IPs out of the features?** A model can memorise lab addresses instead of behaviour. They sit in separate identity files used only for grouping.
+**Q: How do you stop a misaligned identity file?** `--identity-only` re-creates the splits and compares every row's label with the existing feature file; any difference stops it.
+**Q: How is the API hardened?** Optional API key (constant-time compare), batch limit, strict validation, validation errors that do not echo the input, no response-action endpoints.
+**Q: What did testing find?** A NaN in a request caused a server error instead of a clean 422; fixed and covered by a test.
+**Q: What is untested?** PostgreSQL (only SQLite was tested) and incremental correlation.
+**Q: What did the real replay show?** On the validation split, 64,376 alerts (precision 0.9831, recall 0.9910) became 66 incidents; 13 of them hold 99.8% of the alerts. 48 incidents were pure false alarms but tiny. 971 of 1,087 false alarms were absorbed into three port-scan-like incidents (hypothesis: same source address, not checked). "Isolated" incidents were 97.8% benign. The 975-to-1 compression is mostly a benchmark effect.
+**Q: Weakness you found in your own grouping?** Pattern names are coarse (floods and brute force share one name) and grouping by source hides false alarms inside real incidents.
+

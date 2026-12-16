@@ -12,7 +12,7 @@ It never blocks accounts or modifies systems; a human approves everything.
 | 1 | Setup, data engineering, features, splits, event schema | 4-5 | **Done; run on real CIC-IDS2017 (see EXPERIMENTS.md)** |
 | 2 | LogReg / RF / XGBoost / Isolation Forest, thresholds, SHAP | 8-10 | **Done on real data (EXP-002..009 in EXPERIMENTS.md); test split scored once** |
 | 3 | PyTorch autoencoder | 4-5 | **Done on real data (EXP-010, EXP-011); validation only** |
-| 4 | FastAPI, PostgreSQL, incident correlation | 5-6 | not started |
+| 4 | FastAPI, PostgreSQL, incident correlation | 5-6 | **Done; real validation replay recorded (EXP-012)** |
 | 5 | RAG (Qdrant/Chroma + sentence-transformers) | 4-5 | not started |
 | 6 | Claude API + LangGraph investigation agent | 5-6 | not started |
 | 7 | React + TypeScript + Tailwind dashboard | 5-6 | not started |
@@ -52,6 +52,11 @@ python -m sentinel.models.explain --model-path models/random_forest.joblib
 python -m sentinel.models.train --models autoencoder_benign autoencoder_all --show-per-class
 python -m sentinel.models.train --models autoencoder_benign iforest_benign --per-class-at-fpr 0.01
 python -m sentinel.models.train --models autoencoder_benign --ae-epochs 100
+
+# Phase 4: API, database, incidents (pip install -e ".[dev,explain,deep,api]")
+python -m sentinel.data.prepare --identity-only        # adds IPs/timestamps next to the features
+python -m sentinel.service.replay --model-path models/random_forest.joblib --split val --reset
+uvicorn sentinel.api.main:app --reload                 # then open http://127.0.0.1:8000/docs
 ```
 
 ## Layout
@@ -61,6 +66,8 @@ configs/default.yaml        all tunables (validated by sentinel.config)
 src/sentinel/data/          schema, loader, cleaning, splitting, profile, prepare job
 src/sentinel/features/      sklearn feature pipeline (fit on train, reused at serving time)
 src/sentinel/models/        evaluation metrics, model factory, baseline training script
+src/sentinel/service/       scoring service, database, incident correlation, replay job
+src/sentinel/api/           FastAPI application
 scripts/                    thin CLI entry points
 tests/                      pytest; fixtures are SYNTHETIC and never used for metrics
 data/ models/ mlruns/       git-ignored; reproduced from code

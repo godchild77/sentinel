@@ -1,0 +1,189 @@
+{
+  "split": "val",
+  "model": "random_forest",
+  "threshold": 0.4952154640654365,
+  "database": "sqlite:///data/sentinel.db",
+  "correlation_config": {
+    "gap_seconds": 300.0,
+    "min_alerts": 3,
+    "sweep_min_dst_ips": 10,
+    "scan_min_dst_ports": 10,
+    "repeat_min_alerts": 20,
+    "repeat_min_top_share": 0.8,
+    "high_alerts": 50
+  },
+  "detector_on_replayed_flows": {
+    "flows_scored": 378154,
+    "threshold": 0.4952154640654365,
+    "precision": 0.9831148254007704,
+    "recall": 0.991043046616871,
+    "f1": 0.9870630161341889,
+    "false_positive_rate": 0.0034585561880156415,
+    "accuracy": 0.9956128984487801,
+    "roc_auc": 0.9978608811781526,
+    "pr_auc": 0.9901821396427772,
+    "brier": 0.016811198822997118,
+    "tp": 63289,
+    "fp": 1087,
+    "fn": 572,
+    "tn": 313206
+  },
+  "stored": {
+    "alerts": 64376,
+    "incidents": 66,
+    "alerts_without_source_or_time": 0
+  },
+  "grouping_evaluation": {
+    "alerts": 64376,
+    "alerts_without_source_or_time": 0,
+    "incidents": 66,
+    "alerts_per_incident": 975.39,
+    "incidents_all_false_alarms": 48,
+    "incidents_at_least_90pct_real_attack": 17,
+    "incidents_mixed": 1,
+    "false_alarm_alerts": 1087,
+    "real_attack_alerts": 63289,
+    "by_pattern": {
+      "isolated": {
+        "incidents": 37,
+        "alerts": 45,
+        "real_attack_share": 0.0222,
+        "top_true_labels": {
+          "BENIGN": 44,
+          "Web Attack - Sql Injection": 1
+        }
+      },
+      "mixed": {
+        "incidents": 16,
+        "alerts": 96,
+        "real_attack_share": 0.5,
+        "top_true_labels": {
+          "BENIGN": 48,
+          "Bot": 46,
+          "Infiltration": 2
+        }
+      },
+      "port-scan-like": {
+        "incidents": 3,
+        "alerts": 14603,
+        "real_attack_share": 0.9335,
+        "top_true_labels": {
+          "PortScan": 13604,
+          "BENIGN": 971,
+          "Bot": 28
+        }
+      },
+      "repeated-single-target": {
+        "incidents": 10,
+        "alerts": 49632,
+        "real_attack_share": 0.9995,
+        "top_true_labels": {
+          "DoS Hulk": 25895,
+          "DDoS": 19181,
+          "DoS GoldenEye": 1403,
+          "FTP - Patator": 890,
+          "DoS slowloris": 808
+        }
+      }
+    },
+    "real_attack_alerts_in_incidents_of_min_size_or_more": 1.0,
+    "alerts_in_incidents_of_min_size_or_more": 64331
+  },
+  "severity_counts": {
+    "low": 37,
+    "medium": 17,
+    "high": 12
+  },
+  "top_incidents": [
+    {
+      "src_ip": "172.16.0.1",
+      "first_seen": "2017-05-07 10:54:00",
+      "alert_count": "25895",
+      "distinct_dst_ips": "1",
+      "distinct_dst_ports": "1",
+      "pattern": "repeated-single-target",
+      "severity": "high"
+    },
+    {
+      "src_ip": "172.16.0.1",
+      "first_seen": "2017-07-07 16:10:00",
+      "alert_count": "19181",
+      "distinct_dst_ips": "1",
+      "distinct_dst_ports": "1",
+      "pattern": "repeated-single-target",
+      "severity": "high"
+    },
+    {
+      "src_ip": "172.16.0.1",
+      "first_seen": "2017-07-07 14:55:00",
+      "alert_count": "13604",
+      "distinct_dst_ips": "1",
+      "distinct_dst_ports": "996",
+      "pattern": "port-scan-like",
+      "severity": "high"
+    },
+    {
+      "src_ip": "172.16.0.1",
+      "first_seen": "2017-05-07 11:17:00",
+      "alert_count": "1403",
+      "distinct_dst_ips": "1",
+      "distinct_dst_ports": "1",
+      "pattern": "repeated-single-target",
+      "severity": "high"
+    },
+    {
+      "src_ip": "172.16.0.1",
+      "first_seen": "2017-06-07 14:00:00",
+      "alert_count": "971",
+      "distinct_dst_ips": "2",
+      "distinct_dst_ports": "955",
+      "pattern": "port-scan-like",
+      "severity": "high"
+    },
+    {
+      "src_ip": "172.16.0.1",
+      "first_seen": "2017-04-07 10:03:00",
+      "alert_count": "890",
+      "distinct_dst_ips": "1",
+      "distinct_dst_ports": "1",
+      "pattern": "repeated-single-target",
+      "severity": "high"
+    },
+    {
+      "src_ip": "172.16.0.1",
+      "first_seen": "2017-05-07 10:03:00",
+      "alert_count": "808",
+      "distinct_dst_ips": "1",
+      "distinct_dst_ports": "1",
+      "pattern": "repeated-single-target",
+      "severity": "high"
+    },
+    {
+      "src_ip": "172.16.0.1",
+      "first_seen": "2017-05-07 10:26:00",
+      "alert_count": "646",
+      "distinct_dst_ips": "1",
+      "distinct_dst_ports": "1",
+      "pattern": "repeated-single-target",
+      "severity": "high"
+    },
+    {
+      "src_ip": "172.16.0.1",
+      "first_seen": "2017-04-07 14:53:00",
+      "alert_count": "473",
+      "distinct_dst_ips": "1",
+      "distinct_dst_ports": "1",
+      "pattern": "repeated-single-target",
+      "severity": "high"
+    },
+    {
+      "src_ip": "172.16.0.1",
+      "first_seen": "2017-06-07 09:48:00",
+      "alert_count": "217",
+      "distinct_dst_ips": "1",
+      "distinct_dst_ports": "1",
+      "pattern": "repeated-single-target",
+      "severity": "high"
+    }
+  ]
+}
