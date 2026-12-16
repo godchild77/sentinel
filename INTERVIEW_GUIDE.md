@@ -84,10 +84,14 @@ What: a FastAPI service, a database, and incident correlation.
   - 378,154 flows scored, 64,376 alerts (precision 0.9831, recall 0.9910, the same as the offline result).
   - Those alerts became **66 incidents**. 99.8% of the alerts sit in just 13 incidents (port-scan-like and repeated-single-target).
   - 48 incidents were only false alarms, but they are tiny. Of 1,087 false-alarm alerts, 971 sit inside the
-    three port-scan-like incidents. Why is a hypothesis I have not checked (benign-labelled flows from the same source address).
+    three port-scan-like incidents. Reading the API output showed they come from the attacker's own address, 955 ports in one minute: they look like scan traffic
+    labelled BENIGN (label noise), not a model error. Not confirmed, and I did not change the reported numbers.
   - The "isolated" incidents were 97.8% benign, a possible triage signal, but the one real alert there was an SQL injection,
     so hiding them would hide slow attacks.
   - The huge compression (about 975 alerts per incident) is mostly a benchmark artifact: few attackers, sustained floods.
+  - **A weakness found by reading the API output:** five internal hosts talking to the same outside address in the same
+    ten minutes (the Bot traffic) became five separate incidents, because I group only by source address. A destination-based
+    view would join them.
 
 ## 4. Questions they will ask, and short honest answers
 

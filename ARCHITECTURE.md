@@ -38,4 +38,5 @@ RAG + LangGraph agent (tools read real events only) -> reports -> React dashboar
 | D-025 | API: optional `X-API-Key` (constant-time compare), batch size limit, strict input validation, validation errors that do not echo input, no response-action endpoints | Basic hardening; defensive-only by construction | Needs HTTPS and real authentication before any non-local use |
 | D-026 | Replay uses the validation split; test needs `--allow-test` | The test split was spent in EXP-009 | Val threshold was tuned on val, so replay alert counts are slightly optimistic |
 | D-027 | The scoring service holds the fitted feature pipeline and applies it to raw features | Same transform in training and serving (no train/serve skew) | Requests must carry every raw feature the pipeline was fitted on |
+| D-028 (planned) | Add a destination-based correlation view (many sources to one target) next to the source-based one | EXP-012b: the Bot activity split into six incidents because grouping uses source only | Not built yet |
 

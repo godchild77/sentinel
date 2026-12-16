@@ -416,8 +416,8 @@ Observations:
    triage signal, but the one real alert among them was an SQL injection, a rare class, so a rule that hides
    isolated incidents would hide low-and-slow attacks.
 3. False alarms hide inside real incidents: 971 of the 1,087 false-alarm alerts (89%) were absorbed into the
-   three port-scan-like incidents. Hypothesis, NOT checked: flows labelled benign came from the same source address
-   as the scan. Grouping by source IP therefore also hides false alarms, which makes those incidents look slightly
+   three port-scan-like incidents. Checked in EXP-012b: the benign-labelled alerts come from the same source address
+   as the labelled scan. Grouping by source IP therefore also hides false alarms, which makes those incidents look slightly
    less pure than the attack behind them.
 4. The pattern names are too coarse to name the attack: repeated-single-target holds DoS Hulk, DDoS, FTP-Patator and
    slowloris together. It says "one source hammering one target", which is true, but not which attack.
@@ -429,3 +429,33 @@ Observations:
 Possible follow-ups (not done): list the source IPs of the 66 incidents and test observation 3; split incident
 patterns finer using the detector's per-attack information; rerun with a shorter gap to see how sensitive the incident
 count is.
+
+## EXP-012b: reading the incident list through the API (GET /incidents, first 50 of 66, real data)
+
+The user's own `/incidents` output (limit 50, newest first; 16 older incidents were not inspected) and `/health`
+(random_forest loaded, 64,376 alerts, 66 incidents) confirm the API works end to end. Findings from the list:
+
+1. **The 971 "false alarms" look like scan traffic with a BENIGN label.** One incident (id 12): source 172.16.0.1,
+   971 alerts, 955 distinct destination ports on 2 hosts, all in a single minute, mean score 0.9999. The source is
+   the same address as the labelled PortScan incident (id 14: 13,604 alerts, 996 ports). Probable explanation: label
+   noise (scanning flows the benchmark labelled benign), not a model error. NOT confirmed; it needs the dataset
+   documentation. Without those 971 the false alarms would be 116 (false-alarm rate about 0.0004) and precision about
+   0.998 instead of 0.9831. This is a what-if; the reported EXP-002/009 numbers are NOT changed, because relabelling
+   after seeing results would be biased.
+2. **The Bot alerts are one story split into six incidents.** Five internal hosts (192.168.10.5, .8, .9, .14, .15)
+   each contacted 205.174.165.73:8080 between about 10:51 and 11:02 (6 to 13 alerts each; 13+7+7+13+6 = 46, equal to the 46
+   Bot alerts in the "mixed" pattern), and 205.174.165.73 itself appears as a 28-alert port-scan-like incident
+   (matching the 28 Bot alerts there). 46 + 28 = 74 = 25.3% of the 292 Bot flows, matching the Bot recall of 0.2534 in the validation per-class table printed by the EXP-009 run. Grouping only
+   by source address splits "many hosts, one destination" into separate incidents. Planned fix: also group by
+   destination (a fan-in view).
+3. **False alarms cluster around a few external web servers.** Many low and medium incidents are different
+   internal hosts (192.168.10.12, .16, .17, .19, .51) connecting to the same few addresses on port 80
+   (for example 50.63.243.230, 72.167.239.239, 178.255.83.1). Probably benign browsing; the labels behind them were not
+   checked per incident. Destination-based context would help an analyst (or the later agent) dismiss them.
+4. **Timestamps have one-minute resolution**, so "duration 0 s" means "within the same minute" (all 13,604 PortScan
+   alerts fall in one minute).
+5. **Dates 2017-06-07 and 2017-07-07 both appear.** The benchmark was captured in July as far as I recall, so the
+   June dates may come from a day/month swap in some source files. Chronological order is probably preserved (so the
+   temporal split is probably unaffected) but this is NOT verified; check the per-file date ranges in
+   `reports/eda_profile.json` before trusting calendar dates.
+
