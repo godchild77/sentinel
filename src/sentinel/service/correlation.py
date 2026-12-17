@@ -39,6 +39,9 @@ class CorrelationConfig:
     repeat_min_alerts: int = 20    # many alerts ...
     repeat_min_top_share: float = 0.8  # ... mostly aimed at one host:port
     high_alerts: int = 50          # this many alerts is high severity on size alone
+    campaign_gap_seconds: float = 300.0   # slack when deciding two incidents overlap in time
+    link_shared_target: bool = True
+    link_reverse_direction: bool = True
 
 
 def assign_incidents(alerts: pd.DataFrame, cfg: CorrelationConfig | None = None) -> pd.DataFrame:
@@ -164,4 +167,170 @@ def evaluate_incidents(keyed: pd.DataFrame, incidents: pd.DataFrame,
         round(float(np.isin(real["incident_key"], big).mean()), 4) if len(real) else None
     )
     out["alerts_in_incidents_of_min_size_or_more"] = int(len(in_big))
+    return out
+
+
+# ---- Phase 4b: campaigns (linking related incidents) -----------------------------------------
+# Problem found in EXP-012b: grouping by SOURCE only split one botnet into six incidents (five
+# internal hosts each talking to the same outside address, plus that address scanning them back).
+# A campaign joins incidents that are clearly part of the same activity. Two link rules, both
+# simple enough to explain to an analyst:
+#
+#   shared-target       two incidents from DIFFERENT sources hit the same host:port with time
+#                       windows that overlap (allowing campaign_gap_seconds of slack)
+#   reverse-direction   incident A's source address is a TARGET in incident B, at overlapping
+#                       times (A talks to B's hosts while B's hosts talk to A)
+#
+# Links are transitive (A-B and B-C puts A, B and C in one campaign), computed with union-find.
+# Incidents are never changed or merged; a campaign is an extra layer on top.
+# Honest limits: a popular server (for example a web site many hosts browse) can link unrelated
+# benign incidents; the slack value is a guess. Labels are never read here.
+
+SEVERITY_ORDER = {"low": 0, "medium": 1, "high": 2}
+
+
+def _windows(keyed: pd.DataFrame, by: list[str]) -> pd.DataFrame:
+    """First and last alert time per (incident, by...) pair."""
+    g = keyed[keyed["incident_key"] >= 0].dropna(subset=by)
+    if g.empty:
+        return pd.DataFrame(columns=["incident_key", *by, "first", "last"])
+    out = g.groupby(["incident_key", *by], sort=False)["ts"].agg(["min", "max"]).reset_index()
+    return out.rename(columns={"min": "first", "max": "last"})
+
+
+def link_campaigns(keyed: pd.DataFrame, incidents: pd.DataFrame,
+                   cfg: CorrelationConfig | None = None) -> tuple[pd.DataFrame, list[tuple]]:
+    """Return (incidents + campaign_key column, list of links).
+
+    campaign_key is 0, 1, 2, ... for incidents that belong to a campaign of 2 or more incidents,
+    and -1 for incidents that stand alone. Each link is (incident_key_a, incident_key_b, reason).
+    """
+    cfg = cfg or CorrelationConfig()
+    inc = incidents.copy()
+    if inc.empty:
+        inc["campaign_key"] = pd.Series(dtype=int)
+        return inc, []
+    pad = pd.Timedelta(seconds=cfg.campaign_gap_seconds)
+    parent = {int(k): int(k) for k in inc["incident_key"]}
+
+    def find(x: int) -> int:
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    links: list[tuple] = []
+
+    def union(a: int, b: int, reason: str) -> None:
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            parent[rb] = ra
+            links.append((a, b, reason))
+
+    src_of = dict(zip(inc["incident_key"].astype(int), inc["src_ip"], strict=True))
+
+    if cfg.link_shared_target:
+        w = _windows(keyed, ["dst_ip", "dst_port"])
+        for _, grp in w.groupby(["dst_ip", "dst_port"], sort=False):
+            if grp["incident_key"].nunique() < 2:
+                continue
+            rows = grp.sort_values("first").itertuples(index=False)
+            anchor = next(rows)
+            end = anchor.last
+            for r in rows:   # sweep along time: overlapping windows chain together
+                if r.first <= end + pad:
+                    if src_of[int(r.incident_key)] != src_of[int(anchor.incident_key)]:
+                        union(int(anchor.incident_key), int(r.incident_key), "shared-target")
+                    if r.last > end:
+                        end, anchor = r.last, r
+                else:
+                    anchor, end = r, r.last
+
+    if cfg.link_reverse_direction:
+        by_src = {ip: g for ip, g in inc.groupby("src_ip")}
+        w = _windows(keyed, ["dst_ip"])
+        for r in w.itertuples(index=False):
+            others = by_src.get(r.dst_ip)
+            if others is None:
+                continue
+            for o in others.itertuples(index=False):
+                if int(o.incident_key) == int(r.incident_key):
+                    continue
+                if r.first <= o.last_seen + pad and o.first_seen <= r.last + pad:
+                    union(int(r.incident_key), int(o.incident_key), "reverse-direction")
+
+    roots = inc["incident_key"].astype(int).map(find)
+    sizes = roots.value_counts()
+    multi = sorted(r for r, n in sizes.items() if n >= 2)
+    numbering = {r: i for i, r in enumerate(multi)}
+    inc["campaign_key"] = roots.map(lambda r: numbering.get(r, -1)).astype(int)
+    return inc, links
+
+
+def summarize_campaigns(inc: pd.DataFrame, links: list[tuple]) -> pd.DataFrame:
+    """One row per campaign (campaign_key >= 0)."""
+    if inc.empty or "incident_key" not in inc:
+        return pd.DataFrame()
+    reasons: dict[int, set] = {}
+    ck = dict(zip(inc["incident_key"].astype(int), inc["campaign_key"], strict=True))
+    for a, _, why in links:
+        reasons.setdefault(ck[a], set()).add(why)
+    rows = []
+    for key, g in inc[inc["campaign_key"] >= 0].groupby("campaign_key", sort=True):
+        sources = sorted(g["src_ip"].unique())
+        sev = max(g["severity"], key=lambda s: SEVERITY_ORDER.get(s, 0))
+        first, last = g["first_seen"].min(), g["last_seen"].max()
+        why = sorted(reasons.get(int(key), set()))
+        more = f" and {len(sources) - 5} more" if len(sources) > 5 else ""
+        shown = ", ".join(sources[:5]) + more
+        rows.append({
+            "campaign_key": int(key),
+            "incident_keys": [int(k) for k in g["incident_key"]],
+            "incident_count": int(len(g)),
+            "source_count": len(sources),
+            "sources": ", ".join(sources)[:1000],
+            "alert_count": int(g["alert_count"].sum()),
+            "first_seen": first,
+            "last_seen": last,
+            "max_score": float(g["max_score"].max()),
+            "severity": sev,
+            "link_reasons": ", ".join(why),
+            "summary": (
+                f"{len(g)} incidents from {len(sources)} source(s) ({shown}) between {first} and "
+                f"{last}, {int(g['alert_count'].sum())} alerts, linked by: {', '.join(why)}; "
+                f"highest member severity {sev}"
+            ),
+        })
+    return pd.DataFrame(rows)
+
+
+def evaluate_campaigns(keyed: pd.DataFrame, inc: pd.DataFrame, campaigns: pd.DataFrame) -> dict:
+    """Benchmark-only measurement of campaigns (uses labels, never part of the live system)."""
+    out: dict = {
+        "campaigns": int(len(campaigns)),
+        "incidents_in_campaigns": int((inc["campaign_key"] >= 0).sum()) if len(inc) else 0,
+        "incidents_alone": int((inc["campaign_key"] < 0).sum()) if len(inc) else 0,
+    }
+    if campaigns.empty or "is_attack" not in keyed:
+        return out
+    ck = dict(zip(inc["incident_key"].astype(int), inc["campaign_key"], strict=True))
+    rows = keyed[keyed["incident_key"] >= 0].assign(
+        campaign_key=lambda d: d["incident_key"].astype(int).map(ck))
+    rows = rows[rows["campaign_key"] >= 0]
+    detail = []
+    for key, g in rows.groupby("campaign_key", sort=True):
+        c = campaigns.set_index("campaign_key").loc[key]
+        labels = g["true_label"].value_counts().head(5) if "true_label" in g else pd.Series()
+        detail.append({
+            "campaign_key": int(key),
+            "incidents": int(c["incident_count"]),
+            "sources": int(c["source_count"]),
+            "alerts": int(len(g)),
+            "real_attack_share": round(float(g["is_attack"].astype(bool).mean()), 4),
+            "link_reasons": c["link_reasons"],
+            "top_true_labels": {str(k): int(v) for k, v in labels.items()},
+        })
+    out["detail"] = detail
+    out["campaigns_all_false_alarms"] = sum(d["real_attack_share"] == 0 for d in detail)
+    out["campaigns_at_least_90pct_real_attack"] = sum(d["real_attack_share"] >= 0.9 for d in detail)
     return out

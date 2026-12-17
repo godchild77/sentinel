@@ -98,3 +98,10 @@ disagree; importance does not mean necessity (dropping top features changed litt
 **Habit:** a share printed as 1.000 can be rounded (about 24 benign alerts were inside "pure" incidents); check totals by subtraction.
 **Next:** Phase 5, the RAG layer.
 
+## Session 12 — Phase 4b: campaigns
+**Concept:** an incident groups alerts from ONE source; a campaign links related incidents from DIFFERENT sources. Two rules: shared target at overlapping times, and reverse direction (A talks to B while B talks to A).
+**Algorithm:** union-find (disjoint sets): every link merges two groups; following parents finds which group an incident belongs to. Makes links transitive cheaply.
+**Engineering:** old databases are upgraded by adding the new nullable column; 9 new tests (90 total), one shaped like the real Bot case.
+**Honest note:** I designed the rules after seeing the Bot case, so it working there proves little. The real test is how many benign incidents get wrongly linked (EXP-013).
+**Result (EXP-013):** 9 campaigns from 25 incidents. The Bot activity became one campaign (expected by design). 7 of 9 campaigns were pure false alarms, but tiny (23 alerts across six of them). Lesson: a linking rule that helps on one case creates noise elsewhere; measure both.
+

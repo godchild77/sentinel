@@ -173,10 +173,32 @@ def test_database_layer_roundtrip_with_missing_values():
     with factory() as s:
         assert insert_alerts(s, df) == 3
         out = rebuild_incidents(s)
-        assert out == {"alerts": 3, "incidents": 1, "alerts_without_source_or_time": 1}
-        assert counts(s) == {"alerts": 3, "incidents": 1}
+        assert out == {"alerts": 3, "incidents": 1, "campaigns": 0,
+                       "alerts_without_source_or_time": 1}
+        assert counts(s) == {"alerts": 3, "incidents": 1, "campaigns": 0}
         orphan = s.query(Alert).filter(Alert.incident_id.is_(None)).count()
         assert orphan == 1 and s.query(Incident).one().alert_count == 2
         # running it twice gives the same answer (idempotent)
         assert rebuild_incidents(s)["incidents"] == 1
         assert s.query(Incident).count() == 1
+
+
+def test_campaign_endpoints(client):
+    def wave(src, dst):
+        p = _payload(n_attack=4, n_benign=0, src=src)
+        for f in p["flows"]:
+            f["destination_ip"] = dst
+            f["destination_port"] = 8080
+        return p
+
+    for host in ("10.0.0.5", "10.0.0.6", "10.0.0.7"):
+        client.post("/score?store=true", json=wave(host, "203.0.113.9"))
+    rb = client.post("/incidents/rebuild").json()
+    assert rb["incidents"] == 3 and rb["campaigns"] == 1
+    camps = client.get("/campaigns").json()
+    assert len(camps) == 1 and camps[0]["source_count"] == 3
+    detail = client.get(f"/campaigns/{camps[0]['id']}").json()
+    assert len(detail["incidents"]) == 3
+    assert {i["campaign_id"] for i in detail["incidents"]} == {camps[0]["id"]}
+    assert client.get("/campaigns/999").status_code == 404
+    assert client.get("/health").json()["campaigns"] == 1

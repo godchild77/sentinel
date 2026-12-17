@@ -10,7 +10,10 @@
     "scan_min_dst_ports": 10,
     "repeat_min_alerts": 20,
     "repeat_min_top_share": 0.8,
-    "high_alerts": 50
+    "high_alerts": 50,
+    "campaign_gap_seconds": 300.0,
+    "link_shared_target": true,
+    "link_reverse_direction": true
   },
   "detector_on_replayed_flows": {
     "flows_scored": 378154,
@@ -31,6 +34,7 @@
   "stored": {
     "alerts": 64376,
     "incidents": 66,
+    "campaigns": 9,
     "alerts_without_source_or_time": 0
   },
   "grouping_evaluation": {
@@ -88,6 +92,115 @@
     },
     "real_attack_alerts_in_incidents_of_min_size_or_more": 1.0,
     "alerts_in_incidents_of_min_size_or_more": 64331
+  },
+  "campaign_evaluation": {
+    "campaigns": 9,
+    "incidents_in_campaigns": 25,
+    "incidents_alone": 41,
+    "detail": [
+      {
+        "campaign_key": 0,
+        "incidents": 2,
+        "sources": 2,
+        "alerts": 975,
+        "real_attack_share": 0.0,
+        "link_reasons": "reverse-direction",
+        "top_true_labels": {
+          "BENIGN": 975
+        }
+      },
+      {
+        "campaign_key": 1,
+        "incidents": 6,
+        "sources": 6,
+        "alerts": 74,
+        "real_attack_share": 1.0,
+        "link_reasons": "reverse-direction, shared-target",
+        "top_true_labels": {
+          "Bot": 74
+        }
+      },
+      {
+        "campaign_key": 2,
+        "incidents": 2,
+        "sources": 2,
+        "alerts": 2,
+        "real_attack_share": 0.0,
+        "link_reasons": "shared-target",
+        "top_true_labels": {
+          "BENIGN": 2
+        }
+      },
+      {
+        "campaign_key": 3,
+        "incidents": 2,
+        "sources": 2,
+        "alerts": 2,
+        "real_attack_share": 0.0,
+        "link_reasons": "shared-target",
+        "top_true_labels": {
+          "BENIGN": 2
+        }
+      },
+      {
+        "campaign_key": 4,
+        "incidents": 2,
+        "sources": 2,
+        "alerts": 4,
+        "real_attack_share": 0.0,
+        "link_reasons": "reverse-direction",
+        "top_true_labels": {
+          "BENIGN": 4
+        }
+      },
+      {
+        "campaign_key": 5,
+        "incidents": 2,
+        "sources": 2,
+        "alerts": 8,
+        "real_attack_share": 0.0,
+        "link_reasons": "shared-target",
+        "top_true_labels": {
+          "BENIGN": 8
+        }
+      },
+      {
+        "campaign_key": 6,
+        "incidents": 3,
+        "sources": 3,
+        "alerts": 3,
+        "real_attack_share": 0.0,
+        "link_reasons": "shared-target",
+        "top_true_labels": {
+          "BENIGN": 3
+        }
+      },
+      {
+        "campaign_key": 7,
+        "incidents": 2,
+        "sources": 2,
+        "alerts": 4,
+        "real_attack_share": 0.0,
+        "link_reasons": "shared-target",
+        "top_true_labels": {
+          "BENIGN": 4
+        }
+      },
+      {
+        "campaign_key": 8,
+        "incidents": 4,
+        "sources": 4,
+        "alerts": 8,
+        "real_attack_share": 0.25,
+        "link_reasons": "reverse-direction, shared-target",
+        "top_true_labels": {
+          "BENIGN": 6,
+          "Infiltration": 2
+        }
+      }
+    ],
+    "campaigns_all_false_alarms": 7,
+    "campaigns_at_least_90pct_real_attack": 1
   },
   "severity_counts": {
     "low": 37,

@@ -1,8 +1,9 @@
 """Database layer (SQLAlchemy 2.0). Works on SQLite (default, zero setup) and PostgreSQL.
 
-Two tables:
+Three tables:
   alerts      one row per flow the detector flagged
-  incidents   one row per group of related alerts (see correlation.py)
+  incidents   one row per group of related alerts from one source (see correlation.py)
+  campaigns   one row per group of related incidents (Phase 4b, see correlation.py)
 
 `true_label` / `is_attack` are EVALUATION-ONLY columns, filled only when replaying benchmark
 data. Live alerts leave them empty, and nothing in correlation reads them.
@@ -28,7 +29,9 @@ from sqlalchemy import (
     delete,
     func,
     insert,
+    inspect,
     select,
+    text,
     update,
 )
 from sqlalchemy.engine import Engine
@@ -38,6 +41,8 @@ from sqlalchemy.pool import StaticPool
 from sentinel.service.correlation import (
     CorrelationConfig,
     assign_incidents,
+    link_campaigns,
+    summarize_campaigns,
     summarize_incidents,
 )
 
@@ -52,6 +57,23 @@ def _now() -> datetime:
 
 class Base(DeclarativeBase):
     pass
+
+
+class Campaign(Base):
+    __tablename__ = "campaigns"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    first_seen: Mapped[datetime] = mapped_column(DateTime, index=True)
+    last_seen: Mapped[datetime] = mapped_column(DateTime)
+    incident_count: Mapped[int] = mapped_column(Integer)
+    source_count: Mapped[int] = mapped_column(Integer)
+    sources: Mapped[str] = mapped_column(Text)
+    alert_count: Mapped[int] = mapped_column(Integer)
+    max_score: Mapped[float] = mapped_column(Float)
+    severity: Mapped[str] = mapped_column(String(16), index=True)
+    link_reasons: Mapped[str] = mapped_column(String(128))
+    summary: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
 
 
 class Incident(Base):
@@ -73,6 +95,9 @@ class Incident(Base):
     severity: Mapped[str] = mapped_column(String(16), index=True)
     status: Mapped[str] = mapped_column(String(16), default="open", index=True)
     summary: Mapped[str] = mapped_column(Text)
+    campaign_id: Mapped[int | None] = mapped_column(
+        ForeignKey("campaigns.id", ondelete="SET NULL"), index=True, nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
 
 
@@ -120,7 +145,34 @@ def make_engine(url: str) -> Engine:
 
 
 def init_db(engine: Engine) -> None:
-    Base.metadata.create_all(engine)
+    Base.metadata.create_all(engine)   # creates missing TABLES, never changes existing ones
+    _add_missing_columns(engine)
+
+
+def _add_missing_columns(engine: Engine) -> None:
+    """Tiny upgrade step: add NEW nullable columns to tables made by an older version.
+
+    Example: Phase 4 databases have an incidents table without campaign_id. create_all() does not
+    alter existing tables, so we add the column here. Only additive, only nullable columns; anything
+    bigger needs a real migration tool (Alembic), which is not set up yet. Table and column names
+    come from our own code, never from user input, so building the SQL text is safe.
+    """
+    insp = inspect(engine)
+    for table in Base.metadata.sorted_tables:
+        if not insp.has_table(table.name):
+            continue
+        have = {c["name"] for c in insp.get_columns(table.name)}
+        for col in table.columns:
+            if col.name in have:
+                continue
+            if not col.nullable:
+                raise RuntimeError(
+                    f"Table {table.name} lacks required column {col.name}; recreate the database"
+                )
+            col_type = col.type.compile(engine.dialect)
+            with engine.begin() as conn:
+                conn.execute(text(f"ALTER TABLE {table.name} ADD COLUMN {col.name} {col_type}"))
+            log.info("Database upgraded: added %s.%s", table.name, col.name)
 
 
 def make_session_factory(engine: Engine) -> sessionmaker[Session]:
@@ -179,9 +231,10 @@ def rebuild_incidents(session: Session, cfg: CorrelationConfig | None = None) ->
     }
     session.execute(update(Alert).values(incident_id=None))
     session.execute(delete(Incident))
+    session.execute(delete(Campaign))
     session.commit()
     if alerts.empty:
-        return {"alerts": 0, "incidents": 0, "alerts_without_source_or_time": 0}
+        return {"alerts": 0, "incidents": 0, "campaigns": 0, "alerts_without_source_or_time": 0}
 
     keyed = assign_incidents(alerts, cfg)
     summary = summarize_incidents(keyed, cfg)
@@ -199,10 +252,24 @@ def rebuild_incidents(session: Session, cfg: CorrelationConfig | None = None) ->
              for a, k in zip(keyed["id"], keyed["incident_key"], strict=True) if k >= 0]
     for start in range(0, len(links), 5000):
         session.execute(update(Alert), links[start:start + 5000])
+
+    linked, edges = link_campaigns(keyed, summary, cfg)
+    campaigns = summarize_campaigns(linked, edges)
+    for rec in campaigns.to_dict("records"):
+        members = rec.pop("incident_keys")
+        rec.pop("campaign_key")
+        rec["first_seen"] = pd.Timestamp(rec["first_seen"]).to_pydatetime()
+        rec["last_seen"] = pd.Timestamp(rec["last_seen"]).to_pydatetime()
+        camp = Campaign(**rec)
+        session.add(camp)
+        session.flush()
+        session.execute(update(Incident), [{"id": key_to_id[k], "campaign_id": camp.id}
+                                           for k in members])
     session.commit()
     return {
         "alerts": int(len(alerts)),
         "incidents": int(len(summary)),
+        "campaigns": int(len(campaigns)),
         "alerts_without_source_or_time": int((keyed["incident_key"] < 0).sum()),
     }
 
@@ -211,4 +278,5 @@ def counts(session: Session) -> dict:
     return {
         "alerts": session.scalar(select(func.count()).select_from(Alert)) or 0,
         "incidents": session.scalar(select(func.count()).select_from(Incident)) or 0,
+        "campaigns": session.scalar(select(func.count()).select_from(Campaign)) or 0,
     }

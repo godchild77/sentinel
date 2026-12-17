@@ -31,7 +31,10 @@ from sentinel.models.evaluation import compute_binary_metrics
 from sentinel.service.correlation import (
     CorrelationConfig,
     assign_incidents,
+    evaluate_campaigns,
     evaluate_incidents,
+    link_campaigns,
+    summarize_campaigns,
     summarize_incidents,
 )
 from sentinel.service.db import (
@@ -116,16 +119,19 @@ def run_replay(model_path: Path, processed_dir: Path, split: str, db_url: str,
         if reset:
             from sqlalchemy import delete
 
-            from sentinel.service.db import Alert, Incident
+            from sentinel.service.db import Alert, Campaign, Incident
 
             session.execute(delete(Alert))
             session.execute(delete(Incident))
+            session.execute(delete(Campaign))
             session.commit()
         insert_alerts(session, alerts)
         build = rebuild_incidents(session, cfg)
         stored = alerts_frame(session)
     keyed = assign_incidents(stored, cfg)
     incidents = summarize_incidents(keyed, cfg)
+    linked, edges = link_campaigns(keyed, incidents, cfg)
+    campaigns = summarize_campaigns(linked, edges)
     report = {
         "split": split, "model": scorer.name, "threshold": scorer.threshold,
         "database": ServiceSettings(database_url=db_url).safe_database_url(),
@@ -133,6 +139,7 @@ def run_replay(model_path: Path, processed_dir: Path, split: str, db_url: str,
         "detector_on_replayed_flows": detector,
         "stored": build,
         "grouping_evaluation": evaluate_incidents(keyed, incidents, cfg),
+        "campaign_evaluation": evaluate_campaigns(keyed, linked, campaigns),
         "severity_counts": incidents["severity"].value_counts().to_dict() if len(incidents) else {},
         "top_incidents": incidents.sort_values("alert_count", ascending=False).head(10)[
             ["src_ip", "first_seen", "alert_count", "distinct_dst_ips", "distinct_dst_ports",
@@ -183,6 +190,18 @@ def main() -> None:
         print(f"  pattern {pat:<24} incidents {info['incidents']:>6}  alerts {info['alerts']:>7}  "
               f"real-attack share {info['real_attack_share']:.3f}")
         print(f"      top true labels: {info['top_true_labels']}")
+    c = report["campaign_evaluation"]
+    print(f"\n  campaigns {c['campaigns']}   "
+          f"incidents in campaigns {c['incidents_in_campaigns']}   "
+          f"incidents alone {c['incidents_alone']}")
+    for k in ("campaigns_all_false_alarms", "campaigns_at_least_90pct_real_attack"):
+        if k in c:
+            print(f"  {k}: {c[k]}")
+    for d in c.get("detail", []):
+        print(f"  campaign {d['campaign_key']:>3}: {d['incidents']} incidents, "
+              f"{d['sources']} sources, {d['alerts']} alerts, "
+              f"real-attack share {d['real_attack_share']:.3f}, linked by {d['link_reasons']}")
+        print(f"      top true labels: {d['top_true_labels']}")
 
 
 if __name__ == "__main__":

@@ -12,7 +12,7 @@ It never blocks accounts or modifies systems; a human approves everything.
 | 1 | Setup, data engineering, features, splits, event schema | 4-5 | **Done; run on real CIC-IDS2017 (see EXPERIMENTS.md)** |
 | 2 | LogReg / RF / XGBoost / Isolation Forest, thresholds, SHAP | 8-10 | **Done on real data (EXP-002..009 in EXPERIMENTS.md); test split scored once** |
 | 3 | PyTorch autoencoder | 4-5 | **Done on real data (EXP-010, EXP-011); validation only** |
-| 4 | FastAPI, PostgreSQL, incident correlation | 5-6 | **Done; real validation replay recorded (EXP-012)** |
+| 4 | FastAPI, PostgreSQL, incident correlation | 5-6 | **Done; real validation replay recorded (EXP-012). 4b campaigns done (EXP-013)** |
 | 5 | RAG (Qdrant/Chroma + sentence-transformers) | 4-5 | not started |
 | 6 | Claude API + LangGraph investigation agent | 5-6 | not started |
 | 7 | React + TypeScript + Tailwind dashboard | 5-6 | not started |
@@ -57,6 +57,7 @@ python -m sentinel.models.train --models autoencoder_benign --ae-epochs 100
 python -m sentinel.data.prepare --identity-only        # adds IPs/timestamps next to the features
 python -m sentinel.service.replay --model-path models/random_forest.joblib --split val --reset
 uvicorn sentinel.api.main:app --reload                 # then open http://127.0.0.1:8000/docs
+# Phase 4b: the same replay now also prints campaigns (groups of related incidents); API: GET /campaigns
 ```
 
 ## Layout

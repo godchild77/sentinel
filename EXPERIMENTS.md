@@ -459,3 +459,40 @@ The user's own `/incidents` output (limit 50, newest first; 16 older incidents w
    temporal split is probably unaffected) but this is NOT verified; check the per-file date ranges in
    `reports/eda_profile.json` before trusting calendar dates.
 
+## EXP-013: campaigns on the real validation replay
+
+Command: `python -m sentinel.service.replay --model-path models/random_forest.joblib --split val --reset` (same scoring
+and incidents as EXP-012, reproduced exactly; the user's Phase 4 database was upgraded in place: "added
+incidents.campaign_id"). Rules fixed before the run: shared-target and reverse-direction links, 300 s slack.
+
+Result: 9 campaigns covering 25 of the 66 incidents (41 stand alone); 1,080 alerts are inside campaigns.
+
+| Campaign | Incidents | Sources | Alerts | Real-attack share | Linked by | True labels |
+|---:|---:|---:|---:|---:|---|---|
+| 0 | 2 | 2 | 975 | 0.000 | reverse-direction | BENIGN 975 |
+| 1 | 6 | 6 | 74 | 1.000 | reverse-direction, shared-target | Bot 74 |
+| 2 | 2 | 2 | 2 | 0.000 | shared-target | BENIGN 2 |
+| 3 | 2 | 2 | 2 | 0.000 | shared-target | BENIGN 2 |
+| 4 | 2 | 2 | 4 | 0.000 | reverse-direction | BENIGN 4 |
+| 5 | 2 | 2 | 8 | 0.000 | shared-target | BENIGN 8 |
+| 6 | 3 | 3 | 3 | 0.000 | shared-target | BENIGN 3 |
+| 7 | 2 | 2 | 4 | 0.000 | shared-target | BENIGN 4 |
+| 8 | 4 | 4 | 8 | 0.250 | reverse-direction, shared-target | BENIGN 6, Infiltration 2 |
+
+Observations:
+1. **The Bot activity is now one campaign** (campaign 1: all six incidents, 74 alerts, 100% Bot). Expected, because the
+   rules were designed after seeing this case (EXP-012b): this checks that the code does what was intended; it is not
+   independent evidence.
+2. **The fair test, wrong links, is mixed.** 7 of 9 campaigns are pure false alarms (15 incidents), so by COUNT most
+   campaigns are noise. By SIZE they are small: campaigns 2-7 hold 23 alerts in total. Shared-target links through
+   common destinations (probably popular web servers; not checked per campaign) look like the main cause.
+3. **Campaign 0 (975 benign-labelled alerts)** very likely contains the 971-alert incident from 172.16.0.1 (the
+   suspected mislabelled scan, EXP-012b) plus a 4-alert incident in the opposite direction. Which incident that is was
+   not checked. Consistent with the label-noise hypothesis, not proof of it.
+4. **Campaign 8 joins the 2 Infiltration alerts with 6 benign alerts from related hosts.** Possibly useful context
+   around a rare attack, possibly coincidence: 2 alerts are an anecdote.
+5. Practical reading: a campaign is a strong signal when it is large or made of strong incidents, and weak when it is
+   two tiny incidents sharing a common server. Ranking campaigns by size would follow, but was NOT implemented or tested.
+6. Limits: validation split with a threshold tuned on it, one dataset, rules and slack chosen by hand, labels used only
+   for this evaluation.
+

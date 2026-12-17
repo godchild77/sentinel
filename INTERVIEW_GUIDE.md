@@ -91,7 +91,9 @@ What: a FastAPI service, a database, and incident correlation.
   - The huge compression (about 975 alerts per incident) is mostly a benchmark artifact: few attackers, sustained floods.
   - **A weakness found by reading the API output:** five internal hosts talking to the same outside address in the same
     ten minutes (the Bot traffic) became five separate incidents, because I group only by source address. A destination-based
-    view would join them.
+    view would join them. **Phase 4b** added campaigns: incidents from different sources are linked when they hit the same
+    target at overlapping times or talk to each other in both directions. Result (EXP-013): the six Bot incidents became one
+    campaign (expected, since I designed the rules after seeing them), but 7 of 9 campaigns were tiny groups of false alarms.
 
 ## 4. Questions they will ask, and short honest answers
 

@@ -10,7 +10,9 @@ Endpoints
   GET    /incidents               list incidents (filters: status, severity, pattern)
   GET    /incidents/{id}          one incident with its alerts
   PATCH  /incidents/{id}          analyst sets status: open / acknowledged / closed
-  POST   /incidents/rebuild       regroup all stored alerts into incidents
+  POST   /incidents/rebuild       regroup all stored alerts into incidents and campaigns
+  GET    /campaigns               list campaigns (groups of related incidents, Phase 4b)
+  GET    /campaigns/{id}          one campaign with its incidents
 
 Defensive only: this API reads, scores, stores and groups. It has no endpoint that blocks an
 address, changes a firewall or touches any real system.
@@ -36,6 +38,7 @@ from sqlalchemy.orm import Session
 from sentinel.service.correlation import CorrelationConfig
 from sentinel.service.db import (
     Alert,
+    Campaign,
     Incident,
     counts,
     init_db,
@@ -109,10 +112,30 @@ class IncidentOut(BaseModel):
     severity: str
     status: str
     summary: str
+    campaign_id: int | None = None
 
 
 class IncidentDetail(IncidentOut):
     alerts: list[AlertOut]
+
+
+class CampaignOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    first_seen: datetime
+    last_seen: datetime
+    incident_count: int
+    source_count: int
+    sources: str
+    alert_count: int
+    max_score: float
+    severity: str
+    link_reasons: str
+    summary: str
+
+
+class CampaignDetail(CampaignOut):
+    incidents: list[IncidentOut]
 
 
 class StatusUpdate(BaseModel):
@@ -277,6 +300,25 @@ def create_app(settings: ServiceSettings | None = None, scorer: Scorer | None = 
             select(Incident.pattern, func.count()).group_by(Incident.pattern)).all())
         return {**counts(session), "incidents_by_severity": by_sev,
                 "incidents_by_pattern": by_pattern}
+
+    @app.get("/campaigns", response_model=list[CampaignOut], dependencies=guarded)
+    def list_campaigns(session: SessionDep, limit: Annotated[int, Query(ge=1, le=200)] = 50,
+                       offset: Annotated[int, Query(ge=0)] = 0,
+                       severity: Literal["low", "medium", "high"] | None = None):
+        q = select(Campaign).order_by(Campaign.last_seen.desc(), Campaign.id.desc())
+        if severity:
+            q = q.where(Campaign.severity == severity)
+        return session.scalars(q.limit(limit).offset(offset)).all()
+
+    @app.get("/campaigns/{campaign_id}", response_model=CampaignDetail, dependencies=guarded)
+    def get_campaign(campaign_id: int, session: SessionDep):
+        camp = session.get(Campaign, campaign_id)
+        if camp is None:
+            raise HTTPException(404, "Campaign not found")
+        members = session.scalars(select(Incident).where(Incident.campaign_id == campaign_id)
+                                  .order_by(Incident.first_seen)).all()
+        return CampaignDetail(**CampaignOut.model_validate(camp).model_dump(),
+                              incidents=[IncidentOut.model_validate(i) for i in members])
 
     app.state.engine = engine
     return app

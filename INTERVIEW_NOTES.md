@@ -115,3 +115,11 @@ features. I would ablate those features, check the test split once, and test on 
 **Q: Weakness you found in your own grouping?** Pattern names are coarse (floods and brute force share one name) and grouping by source hides false alarms inside real incidents.
 **Q: What did reading real incidents teach you?** Grouping only by source splits the Bot activity (five hosts contacting one address) into five incidents, so a destination-based view is needed; the 971 "false alarms" look like label noise; and many false alarms cluster on a few external web servers.
 
+## Phase 4b: campaigns
+**Q: Incident vs campaign?** An incident is alerts from one source close in time. A campaign links incidents from different sources that clearly belong together: same target at overlapping times, or traffic in both directions between them.
+**Q: Why did you add it?** Reading real incidents showed one botnet (five infected hosts plus the outside server) split into six incidents.
+**Q: How are links made transitive?** Union-find: each link joins two sets, so A-B and B-C puts A, B and C in one campaign.
+**Q: Risk?** A popular website can link unrelated normal hosts. And because I designed the rules after seeing the Bot case, success on it is not independent evidence; the false-linking count is the fair test.
+**Q: How did you change the database without breaking old data?** A small upgrade step adds new nullable columns to existing tables. For bigger changes I would use a migration tool (Alembic).
+**Q: What happened on real data?** 9 campaigns from 25 of 66 incidents. The six Bot incidents became one campaign (100% Bot, 74 alerts), as designed. But 7 of 9 campaigns were made only of false alarms, mostly pairs of tiny incidents sharing a common server (23 alerts across six of them). So linking works for the case it was built for and adds small noise elsewhere; I reported both.
+
