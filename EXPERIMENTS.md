@@ -576,3 +576,118 @@ Observations:
 
 Possible next steps (not done, and choosing among them using these same queries would overfit): rewrite incident
 templates in plainer language; rerank hybrid results; try a larger embedding model; write a gold set by someone else.
+
+## EXP-016: offline rule-based agent on all 66 incidents (real replay database, free)
+
+Command: `python -m sentinel.agent evaluate` (hybrid knowledge search). Labels (majority true label per incident) used
+only for scoring. Model: fixed rules on pattern and alert count; techniques = top two retrieved for the incident query.
+
+| Metric | Value |
+|---|---:|
+| Incidents / completed | 66 / 66 (17 attack, 49 benign by majority label) |
+| Decisive (not "uncertain") | 0.742 |
+| Accuracy when decisive | 0.878 |
+| Attack incidents called malicious | 0.941 (16 of 17) |
+| Benign incidents called malicious | 0.102 (5 of 49) |
+| Benign incidents called benign | 0.551 (27 of 49; 17 left "uncertain") |
+| Technique hit (attack incidents with expected techniques) | 0.176 (3 of 17) |
+
+Details: the one missed attack is the SQL-injection incident 10 (one isolated alert, called benign by the "isolated and
+low score" rule). The 5 benign incidents called malicious are 12, 18, 25, 55 and 60; incident 12 is the 971-alert
+BENIGN-labelled scan from 172.16.0.1, as predicted before the run (suspected label noise, EXP-012b). Technique hits only
+for FTP-Patator (2), SSH-Patator (3) and PortScan (14): consistent with EXP-015, where hybrid search on incident queries
+put a relevant technique first for only 2 of 17 incidents; the offline agent cites just the top two.
+
+Observation: the rules catch nearly all attack incidents, which says more about the benchmark (attacks form big,
+obvious incidents) than about the rules. Their weak spots are many "uncertain" verdicts on small benign incidents and
+poor technique naming.
+
+## EXP-017 (partial): Groq-hosted LLM agent (openai/gpt-oss-120b, free tier)
+
+Planned set: incidents 14, 15, 3, 2, 21, 64, 12, 10, 1, 38. Free-tier limits caused frequent HTTP 429 waits (handled by
+retry). One standalone run and two evaluation runs completed before the third (incident 3) failed with a provider
+error: the model emitted a tool call named "json", which Groq rejected (HTTP 400 tool_use_failed). That error ended the
+evaluation; the code now hands such rejections back to the model as text and continues (fixed after this run).
+
+| Run | Incident | Status | Verdict | Technique hit |
+|---|---|---|---|---|
+| single (`investigate 14`) | 14 PortScan | completed (6 turns, 5 tool calls) | uncertain, medium | T1595 Active Scanning (relevant) |
+| evaluate | 14 PortScan | completed | likely_malicious | yes |
+| evaluate | 15 DDoS | completed | likely_malicious | yes |
+| evaluate | 3 SSH-Patator | error (provider rejected a tool call) | - | - |
+
+Tokens: single run 19,881 in / 2,212 out; evaluation (2 incidents) 29,562 in / 4,436 out. Roughly 15,000-20,000 input
+tokens per investigation, so a free daily token cap of the order of 200,000 allows only about 10 investigations a day.
+
+Observations:
+1. **Same incident, different verdicts.** Incident 14 was "uncertain" in one run and "likely_malicious" in the next.
+   Language-model output varies between runs. Temperature is now set to 0 to reduce (not remove) this; any LLM evaluation
+   needs repeated runs before differences mean anything.
+2. **The LLM behaved differently from the rules in useful ways:** it explored on its own (find_related), chose Active
+   Scanning (T1595, in the expected set) instead of the rules' Port Knocking, raised an authorised internal scan as a
+   benign explanation, and asked sensible open questions. It proposed isolating the host and marked it as needing human
+   approval.
+3. **A guardrail gap:** a step labelled "notify" said "Update IDS/IPS signatures", which changes a system. The keyword
+   check missed it (no listed verb). Regex guardrails miss rephrasings; noted, not fixed.
+4. Two completed incidents are an anecdote, not an evaluation. Changes after this run: malformed tool calls are handed
+   back instead of ending the run, temperature 0, smaller tool outputs (fewer tokens), evaluation continues past
+   per-incident errors and stops only on a rate-limit cap.
+
+## EXP-017 (completed): Groq LLM agent vs the rule-based baseline on the same 10 incidents
+
+Part 2 command: `python -m sentinel.agent evaluate --llm groq --ids 3 2 21 64 12 10 1 38 --tag part2` (after the
+robustness fixes: temperature 0, smaller tool outputs). Incidents 14 and 15 come from part 1 (before the fixes), so the
+two parts ran under slightly different settings. One run per incident. Baseline numbers are the same incidents taken from
+EXP-016.
+
+| Incident (majority label) | Rules: verdict / technique hit | Groq: verdict / technique hit |
+|---|---|---|
+| 14 PortScan | malicious / yes | malicious / yes |
+| 15 DDoS | malicious / no | malicious / yes |
+| 3 SSH-Patator | malicious / yes | malicious / yes |
+| 2 FTP-Patator | malicious / yes | malicious / yes |
+| 21 Bot | malicious / no | malicious / no |
+| 64 Bot | malicious / no | malicious / no |
+| 10 SQL injection (1 alert) | benign (wrong) / no | uncertain / no |
+| 12 BENIGN label (suspected mislabelled scan) | malicious | malicious |
+| 1 BENIGN | benign (right) | uncertain |
+| 38 BENIGN | uncertain | uncertain |
+
+| Summary (10 incidents: 7 attack, 3 benign) | Rules | Groq |
+|---|---:|---:|
+| Attack incidents called malicious | 6 / 7 | 6 / 7 |
+| Benign incidents called benign | 1 / 3 | 0 / 3 |
+| Benign incidents called malicious | 1 / 3 (incident 12) | 1 / 3 (incident 12) |
+| Technique hit (attack incidents) | 3 / 7 | 4 / 7 |
+| Wrong decisive verdicts (excluding suspected label noise in 12) | 1 (SQL injection called benign) | 0 |
+| Input / output tokens | 0 | 170,762 / 23,375 (about 17,000 in per incident) |
+| Wall time | seconds | about 14 minutes for 8 incidents (free-tier rate-limit waits) |
+
+Observations:
+1. **No clear winner on verdicts.** Both caught 6 of 7 attack incidents and both called the suspected mislabelled scan
+   malicious. The differences are single incidents: Groq named the DDoS technique, and it said "uncertain" where the
+   rules made one wrong call (SQL injection) and one right call (incident 1). With 10 incidents and one run each,
+   one-incident differences are noise.
+2. **Groq is more cautious:** it never called anything benign (3 "uncertain" verdicts), which suits a system prompt that
+   asks for calibration but means it does not reduce analyst workload on false alarms.
+3. **Neither named a Bot technique** for incidents 21 and 64 (expected: application-layer or non-standard-port C2).
+   The cited techniques were not recorded in this run; the evaluation now saves them per incident.
+4. **The cost is real even when free:** about 17,000 input tokens and 1-2 minutes per investigation on the free tier.
+   The rules are instant and deterministic.
+5. What these metrics do NOT capture: the LLM's reports explain, raise benign explanations and ask useful questions
+   (see the incident 14 report in part 1). That value needs human judgement to evaluate, which was not done.
+6. Limits: 10 incidents, one run each, one free model, two parts under slightly different settings, labels from a
+   benchmark with suspected noise.
+
+**Decision:** keep the offline rule-based agent as the default (free, fast, repeatable). The LLM backends stay available
+for richer narrative reports, with the caveat that, on this benchmark, they did not make better verdicts.
+
+## Phase 6 conclusions
+1. An agent that investigates with read-only tools and submits a checked, structured report works end to end with three
+   backends (rules, free hosted LLM, local LLM) and an optional paid one.
+2. Guardrails held: every accepted report cited only retrieved techniques and fetched incidents, and containment steps were
+   flagged for human approval. One gap was found by reading output ("update IDS signatures" labelled notify).
+3. On this benchmark a free LLM did not beat simple rules on verdicts (6/7 attacks each) and named techniques only slightly
+   better (4/7 vs 3/7), at about 17,000 tokens and 1-2 minutes per incident.
+4. LLM runs vary (incident 14: uncertain once, malicious once), so LLM evaluations need repeated runs.
+5. Free tiers work for a demo but rate limits dominate the time spent.

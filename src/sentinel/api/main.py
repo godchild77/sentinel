@@ -16,6 +16,9 @@ Endpoints
   GET    /incidents/{id}/context  ATT&CK techniques that match the incident (Phase 5, retrieval)
   GET    /campaigns/{id}/context  same for a campaign
   POST   /knowledge/search        free-text search of the ATT&CK knowledge base
+  POST   /incidents/{id}/investigate   run the agent (Phase 6) and store its report
+  GET    /incidents/{id}/investigations  past agent runs for an incident
+  GET    /investigations/{id}     one agent run (add ?trace=true for the tool calls)
 
 Defensive only: this API reads, scores, stores and groups. It has no endpoint that blocks an
 address, changes a firewall or touches any real system.
@@ -25,6 +28,7 @@ no passwords in logs or responses. For anything beyond a local demo, put it behi
 SENTINEL_API_KEY.
 """
 import logging
+import os
 import secrets
 from datetime import datetime
 from typing import Annotated, Literal
@@ -45,6 +49,7 @@ from sentinel.service.db import (
     Alert,
     Campaign,
     Incident,
+    Investigation,
     counts,
     init_db,
     make_engine,
@@ -173,12 +178,12 @@ class StatusUpdate(BaseModel):
 
 # ---- app factory --------------------------------------------------------------------------
 def create_app(settings: ServiceSettings | None = None, scorer: Scorer | None = None,
-               engine: Engine | None = None, searcher=None) -> FastAPI:
+               engine: Engine | None = None, searcher=None, llm=None) -> FastAPI:
     settings = settings or ServiceSettings()
     engine = engine or make_engine(settings.database_url)
     init_db(engine)
     session_factory = make_session_factory(engine)
-    state = {"scorer": scorer, "searcher": searcher}
+    state = {"scorer": scorer, "searcher": searcher, "llm": llm}
     if scorer is None and settings.model_path.exists():
         try:  # load at start-up so /health tells the truth; a bad file must not stop the API
             state["scorer"] = Scorer.load(settings.model_path, settings.pipeline_path)
@@ -390,6 +395,60 @@ def create_app(settings: ServiceSettings | None = None, scorer: Scorer | None = 
     @app.post("/knowledge/search", response_model=ContextOut, dependencies=guarded)
     def knowledge_search(body: SearchIn):
         return context(body.query, body.k)
+
+    def get_llm():
+        if state["llm"] is None:
+            try:
+                from sentinel.agent.llm import make_llm
+
+                if settings.llm == "claude" and not os.environ.get("ANTHROPIC_API_KEY"):
+                    raise RuntimeError("SENTINEL_LLM=claude but ANTHROPIC_API_KEY is not set")
+                model = settings.llm_model if settings.llm == "claude" else \
+                    os.environ.get("SENTINEL_LLM_MODEL")
+                state["llm"] = make_llm(settings.llm, model)
+            except (ImportError, RuntimeError, ValueError) as exc:
+                raise HTTPException(status_code=503, detail=str(exc)) from exc
+        return state["llm"]
+
+    @app.post("/incidents/{incident_id}/investigate", dependencies=guarded)
+    def investigate(incident_id: int, session: SessionDep) -> dict:
+        try:
+            from sentinel.agent.graph import run_investigation
+            from sentinel.agent.store import investigation_dict, save_investigation
+        except ImportError as exc:
+            raise HTTPException(
+                503, f'Agent not installed: pip install -e ".[agent]" ({exc})') from exc
+        if session.get(Incident, incident_id) is None:
+            raise HTTPException(404, "Incident not found")
+        try:
+            searcher = get_searcher()
+        except HTTPException:
+            searcher = None   # the agent still runs, but cannot cite techniques
+        try:
+            res = run_investigation(session, incident_id, get_llm(), searcher,
+                                    settings.agent_max_steps)
+        except RuntimeError as exc:   # model server down, rate limit, bad key ...
+            raise HTTPException(503, str(exc)) from exc
+        inv_id = save_investigation(session, res)
+        return investigation_dict(session.get(Investigation, inv_id))
+
+    @app.get("/incidents/{incident_id}/investigations", dependencies=guarded)
+    def list_investigations(incident_id: int, session: SessionDep) -> list[dict]:
+        from sentinel.agent.store import investigation_dict
+
+        rows = session.scalars(select(Investigation).where(Investigation.incident_id ==
+                                                           incident_id)
+                               .order_by(Investigation.id.desc()).limit(20)).all()
+        return [investigation_dict(r) for r in rows]
+
+    @app.get("/investigations/{investigation_id}", dependencies=guarded)
+    def get_investigation(investigation_id: int, session: SessionDep, trace: bool = False):
+        from sentinel.agent.store import investigation_dict
+
+        row = session.get(Investigation, investigation_id)
+        if row is None:
+            raise HTTPException(404, "Investigation not found")
+        return investigation_dict(row, with_trace=trace)
 
     app.state.engine = engine
     return app

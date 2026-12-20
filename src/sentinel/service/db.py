@@ -4,6 +4,7 @@ Three tables:
   alerts      one row per flow the detector flagged
   incidents   one row per group of related alerts from one source (see correlation.py)
   campaigns   one row per group of related incidents (Phase 4b, see correlation.py)
+  investigations  one row per agent run on an incident (Phase 6): report, checks, token usage
 
 `true_label` / `is_attack` are EVALUATION-ONLY columns, filled only when replaying benchmark
 data. Live alerts leave them empty, and nothing in correlation reads them.
@@ -120,6 +121,28 @@ class Alert(Base):
         ForeignKey("incidents.id", ondelete="SET NULL"), index=True, nullable=True
     )
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+
+class Investigation(Base):
+    __tablename__ = "investigations"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    incident_id: Mapped[int | None] = mapped_column(
+        ForeignKey("incidents.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    llm: Mapped[str] = mapped_column(String(32))
+    model: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    status: Mapped[str] = mapped_column(String(32), index=True)
+    verdict: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    confidence: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    steps: Mapped[int] = mapped_column(Integer, default=0)
+    tool_calls: Mapped[int] = mapped_column(Integer, default=0)
+    input_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    output_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    report_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    problems_json: Mapped[str] = mapped_column(Text, default="[]")
+    trace_json: Mapped[str] = mapped_column(Text, default="[]")
 
 
 ALERT_FIELDS = ("ts", "src_ip", "src_port", "dst_ip", "dst_port", "score", "threshold",

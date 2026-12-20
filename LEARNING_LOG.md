@@ -115,3 +115,16 @@ disagree; importance does not mean necessity (dropping top features changed litt
 **Habit:** decide how to choose BEFORE seeing results (here: gold MRR), then report everything, including the result that disagrees.
 **Next:** Phase 6, the agent.
 
+## Session 15 — Phase 6: the investigation agent
+**Concepts:** an agent = a language model in a loop that can call tools, look at results and decide the next step. Tool use (function calling). Structured output via a "submit_report" tool. LangGraph state machine. Guardrails (grounding checks, human approval). Prompt injection. Token budgets.
+**Built:** read-only tools, report schema + checks, LangGraph workflow with retry and budget, Claude client, free offline rule-based client (baseline), CLI with a paid-run safety flag, API endpoints, investigations table, 12 tests (117 total).
+**Design choice to remember:** the safety does not rely on the prompt. The agent physically has no tool that can change anything, and its report is checked against what it actually retrieved.
+**Added:** free LLM backends (Ollama local, Groq, OpenRouter) through one OpenAI-compatible client that translates message formats; 4 more tests (121 total).
+**Added:** polite retry on free-tier rate limits (HTTP 429: wait, using Retry-After if given, then try again; clear error if the daily cap is hit). 123 tests.
+
+## Session 16 — Phase 6 results (EXP-016, EXP-017 partial)
+**Learned:** the rules catch almost every attack incident (16/17) but leave many small benign incidents "uncertain" and name techniques poorly (3/17). The free Groq model reasons more like an analyst (explores, names Active Scanning, considers an authorised scan) but gave different verdicts on two runs of the same incident, and once produced a malformed tool call. Free tiers cost time: about 15-20k tokens per investigation, many waits.
+**Fixes:** malformed tool calls handed back to the model; temperature 0; smaller tool outputs; evaluation continues past single errors.
+**Security lesson:** never paste an API key into a chat or file; revoke it if it leaks.
+**EXP-017 result:** same 10 incidents, rules vs Groq: 6/7 attacks each; techniques 3/7 vs 4/7; Groq never said benign; ~17k tokens and 1-2 min per incident. Lesson: compare an LLM against a cheap baseline on the same cases before believing it helps.
+

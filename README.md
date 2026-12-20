@@ -14,7 +14,7 @@ It never blocks accounts or modifies systems; a human approves everything.
 | 3 | PyTorch autoencoder | 4-5 | **Done on real data (EXP-010, EXP-011); validation only** |
 | 4 | FastAPI, PostgreSQL, incident correlation | 5-6 | **Done; real validation replay recorded (EXP-012). 4b campaigns done (EXP-013)** |
 | 5 | RAG over MITRE ATT&CK (TF-IDF, MiniLM, hybrid) | 4-5 | **Done: TF-IDF, MiniLM and hybrid measured (EXP-014, EXP-015); hybrid is the default** |
-| 6 | Claude API + LangGraph investigation agent | 5-6 | not started |
+| 6 | Investigation agent (LangGraph; offline, free LLMs or Claude) | 6-7 | **Done: offline baseline (EXP-016) and free Groq LLM comparison (EXP-017)** |
 | 7 | React + TypeScript + Tailwind dashboard | 5-6 | not started |
 | 8 | Docker, CI, MLflow, deploy, demo | 4-6 | not started |
 
@@ -66,6 +66,14 @@ python -m sentinel.rag evaluate --embedders tfidf minilm hybrid --show-queries
 python -m sentinel.rag evaluate-incidents --embedders tfidf minilm hybrid
 python -m sentinel.rag explain-incident 14 --embedder hybrid
 # API: GET /incidents/{id}/context, GET /campaigns/{id}/context, POST /knowledge/search
+
+# Phase 6: investigation agent (pip install -e ".[dev,explain,deep,api,rag,agent]")
+python -m sentinel.agent investigate 14                 # free offline rule-based agent
+python -m sentinel.agent evaluate                       # all labelled incidents, offline
+# Free LLMs: --llm ollama (local; install Ollama, then: ollama pull qwen3:8b)
+#            --llm groq   (set $env:GROQ_API_KEY)  |  --llm openrouter ($env:OPENROUTER_API_KEY)
+# Claude (PAID): set $env:ANTHROPIC_API_KEY first, then add  --llm claude --allow-paid
+# API: POST /incidents/{id}/investigate, GET /incidents/{id}/investigations, GET /investigations/{id}
 ```
 
 ## Layout
@@ -78,6 +86,7 @@ src/sentinel/models/        evaluation metrics, model factory, baseline training
 src/sentinel/service/       scoring service, database, incident correlation, replay job
 src/sentinel/api/           FastAPI application
 src/sentinel/rag/           ATT&CK parsing, embedders, vector index, queries, retrieval evaluation
+src/sentinel/agent/         investigation agent: tools, LangGraph workflow, report checks, LLM clients
 scripts/                    thin CLI entry points
 tests/                      pytest; fixtures are SYNTHETIC and never used for metrics
 data/ models/ mlruns/       git-ignored; reproduced from code

@@ -1,0 +1,112 @@
+{
+  "summary": {
+    "incidents": 8,
+    "completed": 8,
+    "attack_incidents": 5,
+    "benign_incidents": 3,
+    "decisive_share": 0.625,
+    "accuracy_when_decisive": 0.8,
+    "attack_called_malicious": 0.8,
+    "benign_called_malicious": 0.333,
+    "benign_called_benign": 0.0,
+    "technique_hit_rate": 0.4,
+    "verdicts": {
+      "likely_malicious": 5,
+      "uncertain": 3
+    }
+  },
+  "usage": {
+    "input_tokens": 141200,
+    "output_tokens": 18939
+  },
+  "rows": [
+    {
+      "incident_id": 3,
+      "label": "SSH - Patator",
+      "truth": "attack",
+      "status": "completed",
+      "verdict": "likely_malicious",
+      "confidence": "high",
+      "technique_hit": true,
+      "steps": 8,
+      "tool_calls": 6
+    },
+    {
+      "incident_id": 2,
+      "label": "FTP - Patator",
+      "truth": "attack",
+      "status": "completed",
+      "verdict": "likely_malicious",
+      "confidence": "high",
+      "technique_hit": true,
+      "steps": 6,
+      "tool_calls": 4
+    },
+    {
+      "incident_id": 21,
+      "label": "Bot",
+      "truth": "attack",
+      "status": "completed",
+      "verdict": "likely_malicious",
+      "confidence": "high",
+      "technique_hit": false,
+      "steps": 6,
+      "tool_calls": 5
+    },
+    {
+      "incident_id": 64,
+      "label": "Bot",
+      "truth": "attack",
+      "status": "completed",
+      "verdict": "likely_malicious",
+      "confidence": "medium",
+      "technique_hit": false,
+      "steps": 5,
+      "tool_calls": 4
+    },
+    {
+      "incident_id": 12,
+      "label": "BENIGN",
+      "truth": "benign",
+      "status": "completed",
+      "verdict": "likely_malicious",
+      "confidence": "medium",
+      "technique_hit": null,
+      "steps": 7,
+      "tool_calls": 6
+    },
+    {
+      "incident_id": 10,
+      "label": "Web Attack - Sql Injection",
+      "truth": "attack",
+      "status": "completed",
+      "verdict": "uncertain",
+      "confidence": "low",
+      "technique_hit": false,
+      "steps": 6,
+      "tool_calls": 5
+    },
+    {
+      "incident_id": 1,
+      "label": "BENIGN",
+      "truth": "benign",
+      "status": "completed",
+      "verdict": "uncertain",
+      "confidence": "medium",
+      "technique_hit": null,
+      "steps": 6,
+      "tool_calls": 5
+    },
+    {
+      "incident_id": 38,
+      "label": "BENIGN",
+      "truth": "benign",
+      "status": "completed",
+      "verdict": "uncertain",
+      "confidence": "medium",
+      "technique_hit": null,
+      "steps": 7,
+      "tool_calls": 6
+    }
+  ]
+}

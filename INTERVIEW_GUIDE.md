@@ -109,6 +109,20 @@ What: search the MITRE ATT&CK catalogue (706 attacker techniques) for the ones t
 - API: `/incidents/{id}/context` returns matching techniques with the MITRE copyright notice and a reminder that these are
   reference material, not proof.
 
+### Phase 6: the investigation agent
+What: a language model in a loop that investigates an incident with tools and writes a report.
+- Tools are read-only: incident, alert statistics, campaign, related IPs, ATT&CK search, detector limits. It can never
+  block or change anything, and it never sees the true labels.
+- Built as a LangGraph graph (agent <-> tools) with a step budget and three exits: completed, rejected, budget exceeded.
+- The report is structured (verdict, confidence, evidence with references, techniques, steps) and checked before
+  acceptance: only techniques it actually retrieved, only incidents it actually fetched, containment needs human
+  approval, no "we blocked it" claims. A rejected report gets one retry.
+- Two brains: a free offline rule-based version (also the baseline) and Claude (paid, opt-in with an explicit flag).
+- Results on 10 real incidents: rules and a free Groq LLM both caught 6 of 7 attack incidents; the LLM named the attack
+  technique slightly more often (4/7 vs 3/7) but never called anything benign, and cost about 17,000 tokens and 1-2
+  minutes per incident. Honest conclusion: on this benchmark the LLM did not make better decisions; its value is the
+  written explanation. Free also works: local Ollama or Groq instead of a paid API.
+
 ## 4. Questions they will ask, and short honest answers
 
 1. **Why not just report accuracy?** 83% of the data is benign, so "always benign" scores 83%. Use precision, recall, PR-AUC.
@@ -129,7 +143,8 @@ What: search the MITRE ATT&CK catalogue (706 attacker techniques) for the ones t
 16. **What would you do with another month?** Test on a second dataset; try the unseen-attack experiment; incremental correlation; drift monitoring; the RAG and agent layers (Phases 5-6).
 17. **What did the replay show?** 64,376 alerts became 66 incidents, nearly all alerts in 13 big ones. The detector reproduced its offline numbers through the whole system. Small incidents were mostly noise, but most false alarms were absorbed into the scan incidents. The compression is exaggerated by the benchmark. The pattern names are coarse: one name covered DoS Hulk, DDoS, FTP-Patator and slowloris.
 18. **What is RAG and why add it?** Search trusted knowledge first, then let the language model answer from it, so explanations are grounded. I built and measured the search part first.
-19. **Is it safe?** Defensive only. It reads, scores, stores and groups. It cannot block, quarantine or change anything.
+19. **How do you stop the agent from making things up?** Its report is checked against what it retrieved: only techniques returned by its own searches, only incidents it fetched. Failing reports go back with the reasons. That checks grounding, not truth.
+20. **Is it safe?** Defensive only. It reads, scores, stores and groups. It cannot block, quarantine or change anything.
 
 ## 5. Things you must not claim
 

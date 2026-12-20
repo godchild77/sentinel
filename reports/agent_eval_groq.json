@@ -1,0 +1,45 @@
+{
+  "summary": {
+    "incidents": 2,
+    "completed": 2,
+    "attack_incidents": 2,
+    "benign_incidents": 0,
+    "decisive_share": 1.0,
+    "accuracy_when_decisive": 1.0,
+    "attack_called_malicious": 1.0,
+    "benign_called_malicious": null,
+    "benign_called_benign": null,
+    "technique_hit_rate": 1.0,
+    "verdicts": {
+      "likely_malicious": 2
+    }
+  },
+  "usage": {
+    "input_tokens": 29562,
+    "output_tokens": 4436
+  },
+  "rows": [
+    {
+      "incident_id": 14,
+      "label": "PortScan",
+      "truth": "attack",
+      "status": "completed",
+      "verdict": "likely_malicious",
+      "confidence": "medium",
+      "technique_hit": true,
+      "steps": 5,
+      "tool_calls": 4
+    },
+    {
+      "incident_id": 15,
+      "label": "DDoS",
+      "truth": "attack",
+      "status": "completed",
+      "verdict": "likely_malicious",
+      "confidence": "high",
+      "technique_hit": true,
+      "steps": 6,
+      "tool_calls": 4
+    }
+  ]
+}
