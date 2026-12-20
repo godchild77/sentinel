@@ -105,3 +105,13 @@ disagree; importance does not mean necessity (dropping top features changed litt
 **Honest note:** I designed the rules after seeing the Bot case, so it working there proves little. The real test is how many benign incidents get wrongly linked (EXP-013).
 **Result (EXP-013):** 9 campaigns from 25 incidents. The Bot activity became one campaign (expected by design). 7 of 9 campaigns were pure false alarms, but tiny (23 alerts across six of them). Lesson: a linking rule that helps on one case creates noise elsewhere; measure both.
 
+## Session 13 — Phase 5: retrieval (RAG without the generation yet)
+**Concepts:** RAG = Retrieval-Augmented Generation: find relevant text first, then let a language model answer using it (Phase 6). Embedding = text turned into a vector so similar meaning means nearby vectors. TF-IDF = keyword weights; MiniLM = a small neural sentence model. Cosine similarity. Chunking. Reciprocal Rank Fusion. hit@k and MRR.
+**Built:** ATT&CK parser (STIX graph: techniques, mitigations, detection analytics), chunker, two embedders, in-memory index with save/load, hybrid search, incident and campaign query builders, evaluation, CLI, 3 API endpoints, 15 tests (105 total).
+**Learned from real data:** TF-IDF found the right technique first for only 4 of 14 queries; it fails when words differ ("probed ports" vs "service discovery").
+
+## Session 14 — Phase 5 results (EXP-015)
+**Learned:** meaning-based search beat keywords on natural queries (MRR 0.686 MiniLM, 0.746 hybrid vs 0.481), but keywords beat it on my templated incident queries (0.747 vs 0.206 / 0.371). The evaluation itself can be biased: I wrote the templates while checking them with TF-IDF, and five Bot incidents share one query.
+**Habit:** decide how to choose BEFORE seeing results (here: gold MRR), then report everything, including the result that disagrees.
+**Next:** Phase 6, the agent.
+

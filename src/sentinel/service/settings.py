@@ -6,6 +6,9 @@
   SENTINEL_PIPELINE_PATH  default data/processed/feature_pipeline.joblib
   SENTINEL_API_KEY        if set, every endpoint except /health needs header  X-API-Key: <value>
   SENTINEL_MAX_BATCH      default 1000, most flows accepted by one /score call
+  SENTINEL_KNOWLEDGE_DIR  default data/knowledge (ATT&CK file and search indexes, Phase 5)
+  SENTINEL_KNOWLEDGE_EMBEDDER  default hybrid (best on the gold queries, EXP-015); tfidf works
+                               without the MiniLM model
 """
 from __future__ import annotations
 
@@ -32,6 +35,13 @@ class ServiceSettings:
     api_key: str | None = field(default_factory=lambda: os.environ.get("SENTINEL_API_KEY") or None)
     max_batch: int = field(
         default_factory=lambda: int(os.environ.get("SENTINEL_MAX_BATCH", "1000"))
+    )
+
+    knowledge_dir: Path = field(
+        default_factory=lambda: Path(os.environ.get("SENTINEL_KNOWLEDGE_DIR", "data/knowledge"))
+    )
+    knowledge_embedder: str = field(
+        default_factory=lambda: os.environ.get("SENTINEL_KNOWLEDGE_EMBEDDER", "hybrid")
     )
 
     def safe_database_url(self) -> str:

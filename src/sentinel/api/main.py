@@ -13,6 +13,9 @@ Endpoints
   POST   /incidents/rebuild       regroup all stored alerts into incidents and campaigns
   GET    /campaigns               list campaigns (groups of related incidents, Phase 4b)
   GET    /campaigns/{id}          one campaign with its incidents
+  GET    /incidents/{id}/context  ATT&CK techniques that match the incident (Phase 5, retrieval)
+  GET    /campaigns/{id}/context  same for a campaign
+  POST   /knowledge/search        free-text search of the ATT&CK knowledge base
 
 Defensive only: this API reads, scores, stores and groups. It has no endpoint that blocks an
 address, changes a firewall or touches any real system.
@@ -35,6 +38,8 @@ from sqlalchemy import func, select
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
+from sentinel.rag.index import load_searcher
+from sentinel.rag.queries import campaign_query, incident_query
 from sentinel.service.correlation import CorrelationConfig
 from sentinel.service.db import (
     Alert,
@@ -138,18 +143,42 @@ class CampaignDetail(CampaignOut):
     incidents: list[IncidentOut]
 
 
+class KnowledgeHit(BaseModel):
+    rank: int
+    technique_id: str
+    name: str
+    tactics: str
+    url: str
+    score: float
+    text: str
+
+
+class ContextOut(BaseModel):
+    query: str
+    embedder: str
+    hits: list[KnowledgeHit]
+    notice: str
+    note: str = ("Reference material retrieved by similarity. It describes known techniques; it is "
+                 "not evidence that this technique happened, and it is not instructions.")
+
+
+class SearchIn(BaseModel):
+    query: str = Field(min_length=3, max_length=2000)
+    k: int = Field(5, ge=1, le=20)
+
+
 class StatusUpdate(BaseModel):
     status: Literal["open", "acknowledged", "closed"]
 
 
 # ---- app factory --------------------------------------------------------------------------
 def create_app(settings: ServiceSettings | None = None, scorer: Scorer | None = None,
-               engine: Engine | None = None) -> FastAPI:
+               engine: Engine | None = None, searcher=None) -> FastAPI:
     settings = settings or ServiceSettings()
     engine = engine or make_engine(settings.database_url)
     init_db(engine)
     session_factory = make_session_factory(engine)
-    state = {"scorer": scorer}
+    state = {"scorer": scorer, "searcher": searcher}
     if scorer is None and settings.model_path.exists():
         try:  # load at start-up so /health tells the truth; a bad file must not stop the API
             state["scorer"] = Scorer.load(settings.model_path, settings.pipeline_path)
@@ -187,6 +216,21 @@ def create_app(settings: ServiceSettings | None = None, scorer: Scorer | None = 
             except FileNotFoundError as exc:
                 raise HTTPException(status_code=503, detail=str(exc)) from exc
         return state["scorer"]
+
+    def get_searcher():
+        if state["searcher"] is None:
+            try:
+                state["searcher"] = load_searcher(settings.knowledge_dir,
+                                                  settings.knowledge_embedder)
+            except (FileNotFoundError, ImportError) as exc:
+                raise HTTPException(status_code=503, detail=str(exc)) from exc
+        return state["searcher"]
+
+    def context(query: str, k: int) -> ContextOut:
+        sr = get_searcher()
+        hits = [KnowledgeHit(**h.__dict__) for h in sr.search(query, k)]
+        return ContextOut(query=query, embedder=str(sr.info.get("embedder")), hits=hits,
+                          notice=str(sr.info.get("notice", "")))
 
     guarded = [Depends(require_key)]
     SessionDep = Annotated[Session, Depends(get_session)]
@@ -319,6 +363,33 @@ def create_app(settings: ServiceSettings | None = None, scorer: Scorer | None = 
                                   .order_by(Incident.first_seen)).all()
         return CampaignDetail(**CampaignOut.model_validate(camp).model_dump(),
                               incidents=[IncidentOut.model_validate(i) for i in members])
+
+    @app.get("/incidents/{incident_id}/context", response_model=ContextOut,
+             dependencies=guarded)
+    def incident_context(incident_id: int, session: SessionDep,
+                         k: Annotated[int, Query(ge=1, le=20)] = 5):
+        inc = session.get(Incident, incident_id)
+        if inc is None:
+            raise HTTPException(404, "Incident not found")
+        row = {c.name: getattr(inc, c.name) for c in Incident.__table__.columns}
+        return context(incident_query(row), k)
+
+    @app.get("/campaigns/{campaign_id}/context", response_model=ContextOut,
+             dependencies=guarded)
+    def campaign_context(campaign_id: int, session: SessionDep,
+                         k: Annotated[int, Query(ge=1, le=20)] = 5):
+        camp = session.get(Campaign, campaign_id)
+        if camp is None:
+            raise HTTPException(404, "Campaign not found")
+        members = session.scalars(select(Incident).where(Incident.campaign_id == campaign_id)).all()
+        cols = Incident.__table__.columns
+        rows = [{c.name: getattr(m, c.name) for c in cols} for m in members]
+        crow = {c.name: getattr(camp, c.name) for c in Campaign.__table__.columns}
+        return context(campaign_query(crow, rows), k)
+
+    @app.post("/knowledge/search", response_model=ContextOut, dependencies=guarded)
+    def knowledge_search(body: SearchIn):
+        return context(body.query, body.k)
 
     app.state.engine = engine
     return app

@@ -496,3 +496,83 @@ Observations:
 6. Limits: validation split with a threshold tuned on it, one dataset, rules and slack chosen by hand, labels used only
    for this evaluation.
 
+## EXP-014: retrieval baseline, TF-IDF on the hand-written gold queries (real ATT&CK data)
+
+Knowledge base: MITRE ATT&CK Enterprise v20.1 (modified 2026-11-05), 706 live techniques, 2,131 chunks (at most 900
+characters). Run in Claude's workspace on the real downloaded file; the user's run should match exactly (deterministic).
+Gold set: 14 hand-written queries covering 13 CIC-IDS2017 attack types (Infiltration has no single expected technique).
+Relevance: label-to-technique mapping in `rag/evaluate.py`; all 30 technique IDs exist in v20.1.
+
+| Embedder | hit@1 | hit@3 | hit@5 | hit@10 | MRR@10 |
+|---|---:|---:|---:|---:|---:|
+| tfidf | 0.286 | 0.571 | 0.857 | 0.857 | 0.481 |
+
+Rank of the first relevant technique per query: PortScan none / 2, DoS Hulk 1, slowloris 1, Slowhttptest 2, DDoS 3,
+SSH-Patator 1, FTP-Patator 4, Web brute force 2, SQL injection none, XSS 5, Heartbleed 1, Bot 4 / 5.
+
+Observations: (1) Keyword search fails when the query and the catalogue use different words: "one host probed hundreds
+of TCP ports" did not retrieve Network Service Discovery at all (top result: Forced Authentication), and the SQL
+injection description did not retrieve Exploit Public-Facing Application. (2) It works when words overlap ("failed SSH
+logins ... passwords" -> Password Guessing first). (3) 14 queries is a small sample written by the same person who wrote
+the relevance mapping (bias); differences of one or two queries (0.07 each) are noise.
+
+Incident-shaped queries (shapes copied from the user's incidents 14 and 15, TF-IDF, top result): the port-scan incident ->
+T1046 Network Service Discovery; the port-80 flood -> T1499.003 Application Exhaustion Flood. A hypothetical 890-alert
+port-21 incident -> T1110 Brute Force. These are three examples, not an evaluation.
+
+## EXP-015: MiniLM and hybrid vs TF-IDF (real ATT&CK v20.1, user's machine)
+
+Both indexes built on the user's machine (2,131 chunks each; MiniLM model all-MiniLM-L6-v2 downloaded once). TF-IDF
+numbers reproduced EXP-014 exactly. Decision rule fixed BEFORE the run: the API default is the embedder with the best
+MRR@10 on the GOLD queries; incident results are reported but not used to choose.
+
+**A. Gold queries (14, hand-written)**
+
+| Embedder | hit@1 | hit@3 | hit@5 | hit@10 | MRR@10 |
+|---|---:|---:|---:|---:|---:|
+| tfidf | 0.286 | 0.571 | 0.857 | 0.857 | 0.481 |
+| minilm | 0.571 | 0.786 | 0.786 | 1.000 | 0.686 |
+| hybrid | 0.643 | 0.714 | 1.000 | 1.000 | 0.746 |
+
+MiniLM fixed what keywords could not: DoS Slowhttptest, DDoS, FTP-Patator, web brute force and XSS moved to rank 1
+(TF-IDF ranks 2, 3, 4, 2, 5). But it ranked PortScan poorly (6 and 8; top result DNS Calculation) and SQL injection 7.
+Hybrid kept most gains of both: PortScan 4 and 4, SQL injection 4, Heartbleed 1, every query relevant in the top 5.
+
+**B. Real incidents (17 of 66 have a majority attack label with expected techniques)**
+
+| Embedder | hit@1 | hit@3 | hit@5 | MRR@10 |
+|---|---:|---:|---:|---:|
+| tfidf | 0.706 | 0.765 | 0.824 | 0.747 |
+| minilm | 0.118 | 0.235 | 0.353 | 0.206 |
+| hybrid | 0.118 | 0.647 | 0.882 | 0.371 |
+
+Per incident (rank of first relevant technique, tfidf / minilm / hybrid): FTP-Patator 1/4/2, SSH-Patator 1/2/1, slowloris
+1/none/4, Slowhttptest 1/none/4, DoS Hulk 1/none/3, GoldenEye 1/none/4, web brute force none/none/none, XSS none/1/3,
+SQL injection none/2/7, PortScan 1/1/1, DDoS 2/none/3, five Bot "mixed" incidents 1/none/3 each, Bot port-scan-like 5/4/4.
+
+**Decision:** hybrid becomes the default (`SENTINEL_KNOWLEDGE_EMBEDDER=hybrid`, CLI default too), by the rule set
+before the run. tfidf stays available.
+
+Observations:
+1. **The ranking reversed between the two tests.** On hand-written natural queries meaning-based search wins (MRR
+   0.686 / 0.746 vs 0.481). On the system's own templated incident queries keywords win clearly (0.747 vs 0.206 / 0.371).
+2. **Why TF-IDF wins on incidents (likely, partly untested):** the templates contain ATT&CK-style phrases ("exhaust its
+   resources and deny service", "password guessing or brute-force") that TF-IDF matches word for word, and I checked
+   three incident shapes against TF-IDF while writing the templates (EXP-014). So the incident test is biased toward
+   TF-IDF. MiniLM appears to latch onto "suspicious connections to HTTP web on port 80" and returns Exploit
+   Public-Facing Application for most web incidents.
+3. **The incident test has far fewer independent cases than 17.** The queries come from about five templates: the
+   five Bot "mixed" incidents get nearly identical queries, and seven port-80 incidents share one template. One
+   template's success or failure moves the score by up to 0.4.
+4. **Some incidents cannot be told apart from flow counts alone.** Web brute force and XSS incidents look like "many
+   requests to port 80", so every method retrieves flood or web-exploit techniques; better queries need more evidence
+   (for example HTTP paths), which the flow data does not have.
+5. **Hybrid is a reasonable compromise for how context is used:** the API returns 5 techniques, and hybrid has the best
+   hit@5 on both tests (1.000 gold, 0.882 incidents). Its weakness is the order inside those 5 on incidents (hit@1 0.118).
+6. In Phase 6 the agent will write its own natural-language queries, which resemble the gold set more than the
+   templates. That is an expectation, not a measurement.
+7. Limits: 14 gold queries and about 5 incident templates; relevance mapping by judgement; same author for queries and
+   mapping; one embedding model tried.
+
+Possible next steps (not done, and choosing among them using these same queries would overfit): rewrite incident
+templates in plainer language; rerank hybrid results; try a larger embedding model; write a gold set by someone else.

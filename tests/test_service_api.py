@@ -202,3 +202,43 @@ def test_campaign_endpoints(client):
     assert {i["campaign_id"] for i in detail["incidents"]} == {camps[0]["id"]}
     assert client.get("/campaigns/999").status_code == 404
     assert client.get("/health").json()["campaigns"] == 1
+
+
+def test_knowledge_endpoints(scorer, tmp_path):
+    import json as _json
+
+    from sentinel.rag.attack import chunk_techniques, parse_bundle
+    from sentinel.rag.index import build_index
+
+    objs = [{"type": "marking-definition", "id": "m", "definition": {"statement": "N."}}] + [
+        {"type": "attack-pattern", "id": f"a{i}", "name": n, "description": d,
+         "kill_chain_phases": [{"kill_chain_name": "mitre-attack", "phase_name": "x"}],
+         "external_references": [{"source_name": "mitre-attack", "external_id": f"T900{i}"}]}
+        for i, (n, d) in enumerate([("Port Probing", "scan many ports to find open services"),
+                                    ("Remote Control", "hosts contact a controller server"),
+                                    ("Login Guessing", "many passwords tried on a login service")])]
+    path = tmp_path / "b.json"
+    path.write_text(_json.dumps({"objects": objs}))
+    techs, info = parse_bundle(path)
+    searcher = build_index(chunk_techniques(techs), "tfidf", info)
+    app = create_app(_settings(), scorer=scorer, engine=make_engine("sqlite://"), searcher=searcher)
+    c = TestClient(app)
+    r = c.post("/knowledge/search", json={"query": "guessing passwords on login", "k": 2}).json()
+    assert r["hits"][0]["technique_id"] == "T9002" and r["notice"] == "N."
+    assert "not evidence" in r["note"]
+    assert c.post("/knowledge/search", json={"query": "x"}).status_code == 422
+    p = _payload(n_attack=5, n_benign=0)
+    c.post("/score?store=true", json=p)
+    c.post("/incidents/rebuild")
+    inc = c.get("/incidents").json()[0]
+    ctx = c.get(f"/incidents/{inc['id']}/context?k=2").json()
+    assert ctx["query"] and len(ctx["hits"]) == 2
+    assert c.get("/incidents/999/context").status_code == 404
+    assert c.get("/campaigns/999/context").status_code == 404
+
+
+def test_knowledge_endpoint_without_index_gives_503(scorer, tmp_path):
+    s = _settings(knowledge_dir=tmp_path / "nothing")
+    c = TestClient(create_app(s, scorer=scorer, engine=make_engine("sqlite://")))
+    r = c.post("/knowledge/search", json={"query": "port scan"})
+    assert r.status_code == 503 and "sentinel.rag build" in r.json()["detail"]

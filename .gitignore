@@ -16,4 +16,6 @@ reports/*.parquet
 .cph/
 *.db
 *.sqlite
-
+# ATT&CK download and search indexes (rebuild with python -m sentinel.rag fetch/build)
+data/knowledge/
+reports/rag_*.json

@@ -95,6 +95,20 @@ What: a FastAPI service, a database, and incident correlation.
     target at overlapping times or talk to each other in both directions. Result (EXP-013): the six Bot incidents became one
     campaign (expected, since I designed the rules after seeing them), but 7 of 9 campaigns were tiny groups of false alarms.
 
+### Phase 5: knowledge retrieval (the "R" in RAG)
+What: search the MITRE ATT&CK catalogue (706 attacker techniques) for the ones that match an incident.
+- Each technique becomes text chunks (description, detection ideas, mitigations). Each chunk becomes a vector.
+- Two ways to compare text: TF-IDF (shared keywords) and MiniLM (a small neural model that compares meaning), plus a
+  hybrid that fuses both rankings.
+- An incident is described in plain English from its behaviour ("one source connected to 996 ports in a minute"), never
+  from labels, and that sentence is the search query.
+- Measured on 14 hand-written queries (MRR, higher is better): TF-IDF 0.48, MiniLM 0.69, hybrid 0.75 (every query's
+  answer in the top 5). On the system's own incident queries the order reversed (TF-IDF 0.75, hybrid 0.37), because the
+  query templates use catalogue-like words and were checked against TF-IDF while being written. Rule fixed in advance:
+  choose by the hand-written set, so hybrid is the default; both results are reported.
+- API: `/incidents/{id}/context` returns matching techniques with the MITRE copyright notice and a reminder that these are
+  reference material, not proof.
+
 ## 4. Questions they will ask, and short honest answers
 
 1. **Why not just report accuracy?** 83% of the data is benign, so "always benign" scores 83%. Use precision, recall, PR-AUC.
@@ -114,7 +128,8 @@ What: a FastAPI service, a database, and incident correlation.
 15. **Why SQLite and PostgreSQL?** Same code runs on both. SQLite gives zero-setup demos; PostgreSQL is the real deployment target. I only tested SQLite.
 16. **What would you do with another month?** Test on a second dataset; try the unseen-attack experiment; incremental correlation; drift monitoring; the RAG and agent layers (Phases 5-6).
 17. **What did the replay show?** 64,376 alerts became 66 incidents, nearly all alerts in 13 big ones. The detector reproduced its offline numbers through the whole system. Small incidents were mostly noise, but most false alarms were absorbed into the scan incidents. The compression is exaggerated by the benchmark. The pattern names are coarse: one name covered DoS Hulk, DDoS, FTP-Patator and slowloris.
-18. **Is it safe?** Defensive only. It reads, scores, stores and groups. It cannot block, quarantine or change anything.
+18. **What is RAG and why add it?** Search trusted knowledge first, then let the language model answer from it, so explanations are grounded. I built and measured the search part first.
+19. **Is it safe?** Defensive only. It reads, scores, stores and groups. It cannot block, quarantine or change anything.
 
 ## 5. Things you must not claim
 

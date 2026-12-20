@@ -123,3 +123,17 @@ features. I would ablate those features, check the test split once, and test on 
 **Q: How did you change the database without breaking old data?** A small upgrade step adds new nullable columns to existing tables. For bigger changes I would use a migration tool (Alembic).
 **Q: What happened on real data?** 9 campaigns from 25 of 66 incidents. The six Bot incidents became one campaign (100% Bot, 74 alerts), as designed. But 7 of 9 campaigns were made only of false alarms, mostly pairs of tiny incidents sharing a common server (23 alerts across six of them). So linking works for the case it was built for and adds small noise elsewhere; I reported both.
 
+## Phase 5: RAG over MITRE ATT&CK
+**Q: What is RAG?** Retrieval-Augmented Generation: before a language model answers, search a trusted knowledge base and give it the relevant passages, so the answer is grounded and citable. Phase 5 builds the retrieval half; Phase 6 adds generation.
+**Q: Why ATT&CK?** Free, public, and the standard vocabulary for attacker techniques; each technique has a description, detection analytics and mitigations.
+**Q: What is an embedding?** A list of numbers representing a text so that texts with similar meaning are close together. Similarity is the cosine of the angle between vectors.
+**Q: TF-IDF vs MiniLM?** TF-IDF matches words, weighting rare words higher: fast and explainable but blind to synonyms. MiniLM is a small neural model that matches meaning. I measured both instead of assuming.
+**Q: Your numbers?** TF-IDF baseline on 14 hand-written queries: right technique first 29% of the time, in the top 5 86%, MRR 0.48. It missed "probed hundreds of ports" vs "Network Service Discovery" because no words overlap. MiniLM: MRR 0.686; hybrid: 0.746 with every query's answer in the top 5. But on the system's own templated incident queries TF-IDF won (0.747 vs 0.371 hybrid), partly because I wrote the templates while testing them with TF-IDF.
+**Q: Why chunk?** The neural model reads only about 256 word pieces; small chunks also make matches more precise. Each chunk repeats the technique name so it stands alone.
+**Q: Why no vector database?** 2,100 chunks: exact search over all of them takes milliseconds. A vector DB with approximate search (HNSW) pays off at millions of vectors.
+**Q: What is hybrid search?** Run keyword and meaning search, then fuse the rankings with Reciprocal Rank Fusion (sum of 1/(60+rank)); only ranks are used, so different score scales do not matter.
+**Q: How do you avoid misleading the analyst?** Results are labelled as reference material, not evidence. Queries are built from behaviour, never labels. The retrieval quality is measured, and I said where the measurement is biased.
+**Q: Security concern for later?** Retrieved text will go into an LLM prompt; it must be treated as data, not instructions (prompt injection).
+**Q: Two evaluations disagreed. Which did you trust?** I had fixed the rule before running: choose by the hand-written gold queries, because the incident queries were written knowing the attack types and share templates (five Bot incidents get one query). So hybrid is the default. I still report the incident result, and hybrid has the best top-5 coverage on both tests (1.0 and 0.88), which matters because the API returns 5 techniques.
+**Q: What can't retrieval fix?** Web brute force and XSS look like "many requests to port 80" in flow data, so every method suggests floods. Better context needs better evidence (for example HTTP logs), not a better search.
+
